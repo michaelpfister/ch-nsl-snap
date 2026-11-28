@@ -6,6 +6,7 @@
 
 #include "app/PropertiesPanel.h"
 #include "app/RecentCaptures.h"
+#include "app/ResizeDialog.h"
 #include "app/Settings.h"
 #include "app/SettingsDialog.h"
 #include "app/ToolRail.h"
@@ -221,8 +222,12 @@ MainWindow::MainWindow(QWidget *parent)
     });
     // Crop (F-12): the panel shows the draft's size and confirms or resets it.
     connect(m_view, &EditorView::cropDraftChanged, this, [this](const QRect &rect) {
-        m_properties->setCropSize(rect.size());
+        const EditorScene *scene = m_view->editorScene();
+        m_properties->setCrop(rect.size(), scene->baseImage().size());
     });
+    connect(m_properties, &PropertiesPanel::cropSizeEdited, m_view, &EditorView::setCropDraftSize);
+    connect(m_properties, &PropertiesPanel::cropAspectChanged, m_view, &EditorView::setCropAspect);
+
     connect(m_view, &EditorView::cropConfirmed, this, [this] { finishCrop(true); });
     connect(m_properties, &PropertiesPanel::cropApplyRequested, this, [this] { finishCrop(true); });
     connect(m_properties, &PropertiesPanel::cropResetRequested, this, [this] {
@@ -444,6 +449,10 @@ QWidget *MainWindow::createTopBar()
     m_redoButton->setEnabled(false);
     layout->addWidget(m_undoButton);
     layout->addWidget(m_redoButton);
+    // Image size (F-13).
+    m_resizeButton = iconButton(tr("Bildgrösse ändern (Ctrl+Alt+I)"), bar);
+    connect(m_resizeButton, &QToolButton::clicked, this, &MainWindow::resizeImage);
+    layout->addWidget(m_resizeButton);
     // Clear (F-10): remove the image and start over.
     m_clearButton = iconButton(tr("Editor leeren (Ctrl+Entf)"), bar);
     connect(m_clearButton, &QToolButton::clicked, this, &MainWindow::clearEditor);
@@ -530,6 +539,7 @@ void MainWindow::createShortcuts()
     add(QKeySequence::Copy, &MainWindow::copyImage);
     add(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_C), &MainWindow::copyFilePath);
     add(QKeySequence(Qt::CTRL | Qt::Key_Delete), &MainWindow::clearEditor);
+    add(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_I), &MainWindow::resizeImage);
     add(QKeySequence(Qt::Key_F2), &MainWindow::showSettings);
 
     // Zoom (D-017). Ctrl+0 (fit) and Ctrl+Alt+0 (100 %) sit in the zoom menu.
@@ -745,6 +755,7 @@ void MainWindow::applyTheme(const Theme &theme)
     m_redoButton->setIcon(Icons::icon(QStringLiteral("redo"), theme.muted));
     m_settingsButton->setIcon(Icons::icon(QStringLiteral("settings"), theme.muted));
     m_clearButton->setIcon(Icons::icon(QStringLiteral("clear"), theme.muted));
+    m_resizeButton->setIcon(Icons::icon(QStringLiteral("resize"), theme.muted));
     m_successColor = theme.success;
     m_zoomOutButton->setIcon(Icons::icon(QStringLiteral("zoom-out"), theme.muted));
     m_zoomInButton->setIcon(Icons::icon(QStringLiteral("zoom-in"), theme.muted));
@@ -764,6 +775,32 @@ void MainWindow::finishCrop(bool apply)
     else
         m_view->cancelCrop();
     m_toolRail->setCurrentTool(ToolId::Select);
+}
+
+void MainWindow::resizeImage()
+{
+    if (!m_view->hasImage() || AppDialog::isOpen())
+        return;
+    // An unconfirmed crop draft is dropped, as when changing the tool
+    // (D-020); the dialog starts from the current crop.
+    if (m_toolRail->currentTool() == ToolId::Crop)
+        finishCrop(false);
+    m_view->finishTextEditing();
+
+    EditorScene *scene = m_view->editorScene();
+    ResizeDialog dialog(scene->baseImage().rect(), scene->cropRect(), Settings::resampleMethod(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    Settings::setResampleMethod(dialog.method());
+    const ImageSize::Plan plan = dialog.plan();
+    // Scaling computes the pixels anew, so a later crop works on the new
+    // image (D-050); cutting is an ordinary crop.
+    if (plan.scales())
+        m_undoStack->push(new ResizeImageCommand(scene, plan.keep, plan.result, dialog.method()));
+    else if (plan.keep != scene->cropRect())
+        m_undoStack->push(new SetCropCommand(scene, plan.keep));
+    if (m_view->isFitMode())
+        m_view->fitToWindow();
 }
 
 void MainWindow::loadDefaultStyles()
@@ -1026,6 +1063,7 @@ void MainWindow::updateActions()
     m_saveButton->setEnabled(hasImage);
     m_copyButton->setEnabled(hasImage);
     m_clearButton->setEnabled(hasImage);
+    m_resizeButton->setEnabled(hasImage);
     if (!hasImage)
         m_imageInfo->setText(tr("Kein Bild"));
 }
@@ -1443,6 +1481,7 @@ void MainWindow::updateImageInfo()
                        .arg(QLocale().toString(scene->imageScale(), 'g', 3));
     if (scene->isCropped())
         text += tr(" · zugeschnitten");
+
     m_imageInfo->setText(text);
 }
 

@@ -20,6 +20,10 @@ target_link_libraries(tst_editor PRIVATE nsl_snap_core Qt6::Test)
 add_test(NAME tst_editor COMMAND tst_editor)
 set_tests_properties(tst_editor PROPERTIES ENVIRONMENT "${NSL_OFFSCREEN_ENV}")
 
+qt_add_executable(tst_resample tst_resample.cpp)
+target_link_libraries(tst_resample PRIVATE nsl_snap_core Qt6::Test)
+add_test(NAME tst_resample COMMAND tst_resample)
+
 qt_add_executable(tst_blur tst_blur.cpp)
 target_link_libraries(tst_blur PRIVATE nsl_snap_core Qt6::Test)
 add_test(NAME tst_blur COMMAND tst_blur)
@@ -71,7 +75,7 @@ endif()
 # to the debugger instead of the console; tests must be console programs,
 # so ctest --output-on-failure shows what failed.
 if(WIN32)
-    foreach(test_target tst_windowimage tst_editor tst_blur tst_view tst_capture tst_overlay tst_wincapture tst_hotkeys tst_recording)
+    foreach(test_target tst_windowimage tst_editor tst_blur tst_resample tst_view tst_capture tst_overlay tst_wincapture tst_hotkeys tst_recording)
         set_target_properties(${test_target} PROPERTIES WIN32_EXECUTABLE FALSE)
     endforeach()
 endif()

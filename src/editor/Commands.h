@@ -3,6 +3,8 @@
 #include "editor/ArrowStyle.h"
 #include "editor/DimSettings.h"
 #include "editor/FrameStyle.h"
+#include "editor/RectItem.h"
+#include "imaging/Resample.h"
 #include "editor/MarkerStyle.h"
 #include "editor/RedactStyle.h"
 #include "editor/ReplaceStyle.h"
@@ -279,4 +281,33 @@ private:
     EditorScene *m_scene;
     QRect m_before;
     QRect m_after;
+};
+
+// Image size (F-13, D-050): the part `keep` of the image becomes the new
+// image, resampled to `size`. Every annotation moves and scales with it
+// (line widths and fonts too) and stays editable; hidden ones as well.
+// The image scale follows, so a scale-2 capture at half the size is a
+// scale-1 image (D-015). Undo restores the image and every annotation
+// exactly. A later crop works on the new image.
+class ResizeImageCommand : public QUndoCommand
+{
+public:
+    ResizeImageCommand(EditorScene *scene, const QRect &keep, const QSize &size, Resample::Method method);
+    void redo() override;
+    void undo() override;
+
+private:
+    struct State
+    {
+        QImage image;
+        double scale = 1.0;
+        QRect crop;
+        QList<RectItem::Geometry> geometries; // in the order of m_items
+    };
+    void apply(const State &state);
+
+    EditorScene *m_scene;
+    QList<RectItem *> m_items;
+    State m_before;
+    State m_after;
 };

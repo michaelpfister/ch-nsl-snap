@@ -24,7 +24,8 @@ Most of the work is in the **editor**, which is platform-independent. Only captu
 |---|---|---|---|---|---|
 | F-10 | **Clear editor**: remove the image and all annotations, start from scratch | ✓ | ✓ | S | Asks for confirmation if there are unsaved changes. **Done**: Ctrl+Delete or the bin button in the top bar; asks only if the image was neither saved nor copied since the last change (2026-10-26, D-030). |
 | F-11 | **Undo / redo** with many steps | ✓ | ✓ | M | Every edit is a command on a stack (D-012). **Done**: every annotation, style change and the crop. |
-| F-12 | **Crop** the image | ✓ | ✓ | S | Annotations outside the crop are kept but hidden, so undoing the crop restores them. **Done** (2026-10-25, D-020): tool C; drag, move or resize the draft on the whole image, Enter or double click confirms, Esc discards. |
+| F-12 | **Crop** the image | ✓ | ✓ | S | Annotations outside the crop are kept but hidden, so undoing the crop restores them. **Done** (2026-10-25, D-020): tool C; drag, move or resize the draft on the whole image, Enter or double click confirms, Esc discards. Since 2026-11-28 width and height can be typed in the panel, as pixels (the frame is then moved on the canvas) or as an aspect ratio that the frame keeps while drawn and resized ("Pixel | Verhältnis"). |
+| F-13 | **Image size**: scale the result to a size in pixels | ✓ | ✓ | S | User feedback (2026-11-28), after Affinity's resize dialog. **Done** (D-050): "Bildgrösse" in the top bar or Ctrl+Alt+I. Width and height linked by default (chain); unlinked, the image fills the new size and the rest is cut off at a 3 × 3 anchor. "Skalieren" resamples (nearest neighbour, bilinear, bicubic, Lanczos 3) into a new image, with the annotations scaled and still editable, so a later crop works on the scaled image; "Zuschneiden" only cuts at the anchor. One undo step. |
 
 ## Annotations
 
@@ -139,6 +140,7 @@ Modelled on [WinSnap's shortcuts](https://www.ntwind.com/software/winsnap/shortc
 | Ctrl + Z / Ctrl + Y, Ctrl + Shift + Z | Undo / redo (F-11) | – |
 | Delete | Delete the selected annotation | WinSnap: clear image |
 | Ctrl + Delete | Clear the editor (F-10), with confirmation | – |
+| Ctrl + Alt + I | Image size (F-13) | – (Photoshop, GIMP: Ctrl + Alt + I) |
 | Escape | Cancel the current tool or selection; if there is none, hide to the tray | WinSnap: hide to tray |
 | F2 | Settings | same |
 | Ctrl + Plus / Ctrl + Minus | Zoom in / out in steps (D-017) | – |

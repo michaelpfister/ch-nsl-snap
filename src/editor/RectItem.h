@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QGraphicsItem>
+#include <QLineF>
 
 // Base for rectangular annotations (frames, pixelated areas): the
 // rectangle, eight resize handles, moving, and staying inside the image.
@@ -16,6 +17,21 @@ public:
     QRectF rect() const { return m_rect; }
     void setRect(const QRectF &rect);
     double imageScale() const { return m_scale; }
+    // A new image scale: line widths, fonts and badges follow it.
+    void setImageScale(double scale);
+
+    // Where the item is and how large, as one value, for the image size
+    // (D-050), which scales every annotation with the image and restores
+    // them on undo. `line` is used by arrows only.
+    struct Geometry
+    {
+        QPointF pos;
+        QRectF rect;
+        QLineF line;
+        double scale = 1.0;
+    };
+    virtual Geometry geometry() const;
+    virtual void setGeometry(const Geometry &geometry);
 
     // Creation order: the order in the object list, and the numbering of
     // numbered frames (F-24). Kept through undo/redo.
@@ -44,6 +60,8 @@ protected:
     // Adds the handles to a shape, so they can be grabbed.
     void addHandlesToShape(QPainterPath &path) const;
     void paintHandles(QPainter *painter) const;
+    // Called after setImageScale(), e.g. for a text to lay itself out again.
+    virtual void imageScaleChanged() {}
     // A subclass can hide a handle, e.g. the one under a number badge.
     virtual bool isHiddenHandle(Handle) const { return false; }
 

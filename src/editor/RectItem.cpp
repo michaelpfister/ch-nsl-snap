@@ -51,6 +51,28 @@ void RectItem::setRect(const QRectF &rect)
     m_rect = r;
 }
 
+void RectItem::setImageScale(double scale)
+{
+    if (scale == m_scale)
+        return;
+    prepareGeometryChange();
+    m_scale = scale;
+    imageScaleChanged();
+    update();
+}
+
+RectItem::Geometry RectItem::geometry() const
+{
+    return {pos(), m_rect, QLineF(), m_scale};
+}
+
+void RectItem::setGeometry(const Geometry &geometry)
+{
+    setRect(geometry.rect);
+    setImageScale(geometry.scale);
+    setPos(geometry.pos);
+}
+
 void RectItem::keepInsideScene()
 {
     // setPos() ignores an unchanged position, so ask itemChange() directly.
@@ -133,8 +155,14 @@ QVariant RectItem::itemChange(GraphicsItemChange change, const QVariant &value)
 {
     if (change == ItemPositionChange && scene()) {
         // Shift the new position so the rectangle stays inside the image.
-        const QRectF bounds = scene()->sceneRect();
         QPointF pos = value.toPointF();
+        // While the image under all annotations is replaced (image size,
+        // D-050), positions are set as computed: hidden ones may lie
+        // outside the image.
+        const auto *editorScene = qobject_cast<const EditorScene *>(scene());
+        if (editorScene && editorScene->isReplacingImage())
+            return m_snap ? QPointF(std::round(pos.x()), std::round(pos.y())) : pos;
+        const QRectF bounds = scene()->sceneRect();
         const QRectF r = m_rect.translated(pos);
         if (r.width() <= bounds.width())
             pos.rx() += std::clamp(r.left(), bounds.left(), bounds.right() - r.width()) - r.left();

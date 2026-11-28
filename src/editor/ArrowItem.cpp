@@ -50,6 +50,20 @@ void ArrowItem::setLine(const QLineF &line)
     update();
 }
 
+RectItem::Geometry ArrowItem::geometry() const
+{
+    Geometry result = RectItem::geometry();
+    result.line = m_line;
+    return result;
+}
+
+void ArrowItem::setGeometry(const Geometry &geometry)
+{
+    setLine(geometry.line); // the rectangle follows the line
+    setImageScale(geometry.scale);
+    setPos(geometry.pos);
+}
+
 void ArrowItem::setStyle(const ArrowStyle &style)
 {
     if (style == m_style)

@@ -86,6 +86,7 @@ The editor is object-based (D-012): the captured image stays unchanged, annotati
 - `EditorView` turns mouse input into commands: drawing with the active tool, moving (one `MoveItemsCommand` per drag). It also owns the zoom (D-017): fit mode that follows resizes, steps, Ctrl + wheel and pinch around the pointer, crisp pixels at high zoom, panning with Space + drag or the middle button.
 - Annotation items derive from `RectItem` (rectangle, eight handles, moving, staying inside the image, creation order, label for the object list): `FrameItem` (frames, numbered frames), `RedactItem` (pixelate/blur, D-018) `ReplaceItem` (replaced text, D-019, with `imaging/TextSample` for recognising the original) `MarkerItem` (text marker, D-028), `ArrowItem` (arrow with two end handles, D-028) and `TextItem` (free text, D-026, edited on the canvas through a child `QGraphicsTextItem`; the view turns each edit into one undo step). They paint themselves and push their own resize commands. A numbered frame is a `FrameItem` with a badge position; its number is computed by the scene from the creation order (`FrameItem::order`), so it renumbers itself and survives undo.
 - The dimmed background (F-27) is a document setting, not an object: `DimItem` sits between the base image and the annotations and paints a blurred copy of the image (`imaging/Blur`, cached per radius) plus a dark veil, clipped to everything outside the frames. The scene caches the blurred image per radius and the finished layer per setting (D-016). It paints with `SourceAtop`, so transparent window corners stay transparent.
+- The crop is a document setting too (D-020): the scene's crop rect, applied when exporting. The image size (D-050) replaces the base image by a resampled one (`imaging/Resample`) and moves and scales every annotation with it (`RectItem::Geometry`), as one undo step.
 - `Commands.h` holds all undo commands; commands that take items out of the scene own them.
 - The properties panel shows the style of the selected frames, or the style for new ones, and pushes `SetFrameStyleCommand`s (slider drags merge into one step).
 
@@ -107,7 +108,7 @@ The editor is object-based (D-012): the captured image stays unchanged, annotati
 | `resources/icons/` | Line icons, drawn with `currentColor`, and the logo (D-036) |
 | `resources/ch.netslash.Snapslash.desktop` | Desktop entry for Linux, installed with the logo as icon (D-036) |
 | `src/update/` | Updates and downgrades (D-037): `Version`, the GitHub releases (`Releases`), the check (`UpdateChecker`) and the self-replacement of the portable Windows version (`UpdateInstaller`, with `resources/update/swap-folder.ps1`); the dialog is `src/app/UpdateDialog` |
-| `src/imaging/` | Image processing without UI: crop to the opaque core (D-010), corner cleanup (D-009) |
+| `src/imaging/` | Image processing without UI: crop to the opaque core (D-010), corner cleanup (D-009), blur (D-016), resampling for the image size (D-050) |
 | `tests/` | Qt Test unit tests, run with `ctest` |
 | `gnome-extension/nsl-snap@netslash.ch/` | GNOME Shell extension (capture backend for GNOME) |
 | `tools/nsl-snap-pick` | PoC command-line client for the extension |

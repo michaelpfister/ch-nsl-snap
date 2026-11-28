@@ -50,6 +50,15 @@ public:
     void setCropRect(const QRect &rect);
     bool isCropped() const { return m_crop != m_baseImage.rect(); }
 
+    // Image size (F-13, D-050): a new image under the annotations, which
+    // the caller has already moved and scaled; `crop` usually is the whole
+    // new image. Change it through ResizeImageCommand for undo.
+    void replaceImage(const QImage &image, double scale, const QRect &crop);
+    // True while the annotations are being moved for replaceImage(): they
+    // keep the computed positions, also outside the image.
+    bool isReplacingImage() const { return m_replacingImage; }
+    void setReplacingImage(bool replacing) { m_replacingImage = replacing; }
+
     // The result as exported (F-40, F-41): base image plus annotations,
     // without selection handles.
     QImage renderImage();
@@ -133,10 +142,14 @@ signals:
     void firstNumberChanged(int number);
 
 private:
+    // Hides annotations completely outside the crop, shows the others.
+    void updateHiddenAnnotations();
+
     QUndoStack *m_undoStack;
     QGraphicsPixmapItem *m_base = nullptr;
     QImage m_baseImage;
     QRect m_crop;
+    bool m_replacingImage = false;
     double m_scale = 1.0;
     bool m_exporting = false;
     bool m_smoothBase = true;

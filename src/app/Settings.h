@@ -5,6 +5,7 @@
 #include "editor/ArrowStyle.h"
 #include "editor/FrameStyle.h"
 #include "editor/MarkerStyle.h"
+#include "imaging/Resample.h"
 #include "editor/RedactStyle.h"
 #include "editor/TextStyle.h"
 
@@ -130,6 +131,10 @@ ArrowStyle arrowStyle();
 void setArrowStyle(const ArrowStyle &style);
 MarkerStyle markerStyle();
 void setMarkerStyle(const MarkerStyle &style);
+
+// The method of the image size dialog (F-13), as last used.
+Resample::Method resampleMethod();
+void setResampleMethod(Resample::Method method);
 RedactStyle redactStyle();
 void setRedactStyle(const RedactStyle &style);
 // The text for new replaced texts (F-29), e.g. "Firstname Lastname".

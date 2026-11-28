@@ -41,13 +41,38 @@ void EditorScene::setCropRect(const QRect &rect)
         return;
     m_crop = crop;
     setSceneRect(crop);
+    updateHiddenAnnotations();
+    emit cropChanged();
+    emit annotationsChanged(); // the list and the numbers change with it
+}
+
+void EditorScene::replaceImage(const QImage &image, double scale, const QRect &crop)
+{
+    if (!m_base)
+        return;
+    m_baseImage = image;
+    m_scale = scale;
+    m_base->setPixmap(QPixmap::fromImage(image));
+    // The dim layer is made from the image.
+    m_blurred.clear();
+    m_dimLayer = QPixmap();
+    m_crop = crop.intersected(image.rect());
+    if (m_crop.isEmpty())
+        m_crop = image.rect();
+    setSceneRect(m_crop);
+    updateHiddenAnnotations();
+    update();
+    emit cropChanged();
+    emit annotationsChanged();
+}
+
+void EditorScene::updateHiddenAnnotations()
+{
     // Hide what lies completely outside; a later crop or undo shows it again.
     for (QGraphicsItem *item : items()) {
         if (auto *annotation = dynamic_cast<RectItem *>(item))
-            annotation->setVisible(annotation->mapRectToScene(annotation->rect()).intersects(crop));
+            annotation->setVisible(annotation->mapRectToScene(annotation->rect()).intersects(m_crop));
     }
-    emit cropChanged();
-    emit annotationsChanged(); // the list and the numbers change with it
 }
 
 void EditorScene::setDimSettings(const DimSettings &settings)

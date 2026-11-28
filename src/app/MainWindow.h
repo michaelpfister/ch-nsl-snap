@@ -137,6 +137,8 @@ private:
     void copyImage();
     void copyFilePath();
     void clearEditor();
+    // "Bildgrösse" (F-13): the dialog, then crop and scale as one undo step.
+    void resizeImage();
     void showSettings();
 
     // Updates (F-49, D-037): the check at start, the button in the top bar
@@ -230,6 +232,7 @@ private:
     QPushButton *m_copyButton = nullptr;
     QPushButton *m_saveButton = nullptr;
     QToolButton *m_clearButton = nullptr;
+    QToolButton *m_resizeButton = nullptr;
     QTimer *m_copyFeedback = nullptr;
     QTimer *m_saveFeedback = nullptr;
     QColor m_successColor; // theme colour of the check mark

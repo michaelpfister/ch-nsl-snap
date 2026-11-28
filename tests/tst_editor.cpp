@@ -1,9 +1,11 @@
 // Tests for the editor document (D-012): frames, undo/redo and export.
 
+#include "editor/ArrowItem.h"
 #include "editor/Commands.h"
 #include "editor/DimSettings.h"
 #include "editor/EditorScene.h"
 #include "editor/FrameItem.h"
+#include "editor/ImageResize.h"
 #include "editor/RedactItem.h"
 #include "editor/ReplaceItem.h"
 #include "editor/TextItem.h"
@@ -600,6 +602,131 @@ private slots:
         m_scene->setBaseImage(base, 1.0);
         QVERIFY(!m_scene->isCropped());
         QCOMPARE(m_scene->cropRect(), QRect(0, 0, 300, 50));
+    }
+
+    // --- Image size (F-13, D-050) ---
+
+    void linkedScaleKeepsTheCrop()
+    {
+        // 200 × 100 to 100 × 50: no cut, half the size.
+        const ImageSize::Plan plan = ImageSize::plan(QRect(0, 0, 200, 100), QRect(0, 0, 200, 100), QSize(100, 50),
+                                                     ImageSize::Mode::Scale, {});
+        QCOMPARE(plan.keep, QRect(0, 0, 200, 100));
+        QCOMPARE(plan.result, QSize(100, 50));
+        QVERIFY(plan.scales());
+        QVERIFY(!plan.cuts);
+
+        // An odd size with the rounded linked height: still no cut.
+        const ImageSize::Plan odd = ImageSize::plan(QRect(0, 0, 1333, 777), QRect(0, 0, 1333, 777), QSize(500, 291),
+                                                    ImageSize::Mode::Scale, {});
+        QCOMPARE(odd.keep, QRect(0, 0, 1333, 777));
+        QCOMPARE(odd.result, QSize(500, 291));
+    }
+
+    void unlinkedScaleCutsAtTheAnchor()
+    {
+        const QRect image(0, 0, 200, 100);
+        // Square from 2:1: 100 px of the width go, the anchor says where.
+        const ImageSize::Plan left = ImageSize::plan(image, image, QSize(50, 50), ImageSize::Mode::Scale, {0, 1});
+        QCOMPARE(left.keep, QRect(0, 0, 100, 100));
+        QCOMPARE(left.result, QSize(50, 50));
+        QVERIFY(left.cuts);
+        QCOMPARE(ImageSize::plan(image, image, QSize(50, 50), ImageSize::Mode::Scale, {1, 1}).keep,
+                 QRect(50, 0, 100, 100));
+        QCOMPARE(ImageSize::plan(image, image, QSize(50, 50), ImageSize::Mode::Scale, {2, 0}).keep,
+                 QRect(100, 0, 100, 100));
+
+        // Taller than the crop: the height is cut, inside an existing crop;
+        // at the same size nothing is resampled.
+        const ImageSize::Plan bottom = ImageSize::plan(image, QRect(20, 10, 100, 80), QSize(100, 40),
+                                                       ImageSize::Mode::Scale, {1, 2});
+        QCOMPARE(bottom.keep, QRect(20, 50, 100, 40));
+        QVERIFY(!bottom.scales());
+    }
+
+    void cutModeOnlyCrops()
+    {
+        const QRect image(0, 0, 200, 100);
+        ImageSize::Plan plan = ImageSize::plan(image, image, QSize(120, 60), ImageSize::Mode::Cut, {2, 0});
+        QCOMPARE(plan.keep, QRect(80, 0, 120, 60));
+        QVERIFY(!plan.scales());
+        QVERIFY(plan.cuts);
+
+        // Growing again from a small crop: stays on the image.
+        plan = ImageSize::plan(image, QRect(150, 40, 40, 40), QSize(100, 100), ImageSize::Mode::Cut, {1, 1});
+        QCOMPARE(plan.keep, QRect(100, 0, 100, 100));
+        QVERIFY(!plan.cuts);
+    }
+
+    void resizeScalesImageAndAnnotations()
+    {
+        QImage base(200, 100, QImage::Format_ARGB32);
+        base.fill(kBlue);
+        m_scene->setBaseImage(base, 2.0);
+        auto *frame = new FrameItem(QRectF(20, 20, 100, 60), squareStyle(kRed, 2), 2.0); // 4 px line
+        auto *arrow = new ArrowItem(QLineF(150, 10, 190, 90), ArrowStyle(), 2.0);
+        auto *text = new TextItem(QPointF(130, 40), TextStyle(), 2.0);
+        m_stack->push(new AddItemsCommand(m_scene, {frame, arrow, text}, QStringLiteral("add")));
+        const QRectF textBefore = text->mapRectToScene(text->rect());
+        const int fontBefore = text->font().pixelSize();
+
+        m_stack->push(new ResizeImageCommand(m_scene, QRect(0, 0, 200, 100), QSize(100, 50),
+                                             Resample::Method::Bicubic));
+        // The image itself is the new size: a crop works on it (D-050).
+        QCOMPARE(m_scene->baseImage().size(), QSize(100, 50));
+        QCOMPARE(m_scene->cropRect(), QRect(0, 0, 100, 50));
+        QVERIFY(!m_scene->isCropped());
+        QCOMPARE(m_scene->imageScale(), 1.0);
+        // The annotations follow, line widths and fonts too.
+        QCOMPARE(frame->mapRectToScene(frame->rect()), QRectF(10, 10, 50, 30));
+        QCOMPARE(frame->imageScale(), 1.0);
+        QCOMPARE(arrow->mapToScene(arrow->line().p2()), QPointF(95, 45));
+        QCOMPARE(text->pos() + text->rect().topLeft(), textBefore.topLeft() / 2);
+        QCOMPARE(text->font().pixelSize(), fontBefore / 2);
+
+        const QImage out = m_scene->renderImage();
+        QCOMPARE(out.size(), QSize(100, 50));
+        QVERIFY(out.pixelColor(10, 25).red() > 150); // the frame's left line
+        QCOMPARE(out.pixelColor(30, 25), kBlue);
+        QCOMPARE(EditorScene::scaleFromMetadata(out), 1.0); // was a scale-2 capture
+
+        // A crop now works in the new pixels.
+        m_stack->push(new SetCropCommand(m_scene, QRect(0, 0, 50, 50)));
+        QCOMPARE(m_scene->renderImage().size(), QSize(50, 50));
+
+        // Undo restores everything exactly.
+        m_stack->undo();
+        m_stack->undo();
+        QCOMPARE(m_scene->baseImage().size(), QSize(200, 100));
+        QCOMPARE(m_scene->imageScale(), 2.0);
+        QCOMPARE(frame->mapRectToScene(frame->rect()), QRectF(20, 20, 100, 60));
+        QCOMPARE(arrow->mapToScene(arrow->line().p2()), QPointF(190, 90));
+        QCOMPARE(text->mapRectToScene(text->rect()), textBefore);
+        m_stack->redo();
+        QCOMPARE(frame->mapRectToScene(frame->rect()), QRectF(10, 10, 50, 30));
+    }
+
+    void resizeKeepsOnlyTheCropAndHidesTheRest()
+    {
+        // Crop, then scale: the scaled image is the crop; an annotation
+        // outside stays hidden and comes back with undo.
+        auto *outside = new FrameItem(QRectF(10, 10, 20, 20), squareStyle(kRed, 2), 1.0);
+        auto *inside = new FrameItem(QRectF(120, 20, 40, 40), squareStyle(kRed, 2), 1.0);
+        m_stack->push(new AddItemsCommand(m_scene, {outside, inside}, QStringLiteral("add")));
+        m_stack->push(new SetCropCommand(m_scene, QRect(100, 0, 100, 100)));
+        m_stack->push(new ResizeImageCommand(m_scene, QRect(100, 0, 100, 100), QSize(50, 50),
+                                             Resample::Method::Lanczos3));
+        QCOMPARE(m_scene->baseImage().size(), QSize(50, 50));
+        QVERIFY(!outside->isVisible());
+        QVERIFY(inside->isVisible());
+        QCOMPARE(inside->mapRectToScene(inside->rect()), QRectF(10, 10, 20, 20));
+        QCOMPARE(m_scene->annotations(), QList<RectItem *>{inside});
+
+        m_stack->undo();
+        QCOMPARE(m_scene->cropRect(), QRect(100, 0, 100, 100));
+        m_stack->undo();
+        QVERIFY(outside->isVisible());
+        QCOMPARE(outside->mapRectToScene(outside->rect()), QRectF(10, 10, 20, 20));
     }
 
     // --- Free text (F-25) ---

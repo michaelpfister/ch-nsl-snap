@@ -213,6 +213,10 @@
         <source>Erste Nummer ändern</source>
         <translation>Change first number</translation>
     </message>
+    <message>
+        <source>Bildgrösse ändern</source>
+        <translation>Change image size</translation>
+    </message>
 </context>
 <context>
     <name>Countdown</name>
@@ -962,6 +966,10 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <source>Editor leeren?</source>
         <translation>Clear the editor?</translation>
     </message>
+    <message>
+        <source>Bildgrösse ändern (Ctrl+Alt+I)</source>
+        <translation>Change image size (Ctrl+Alt+I)</translation>
+    </message>
 </context>
 <context>
     <name>MarkerItem</name>
@@ -1176,10 +1184,6 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <translation>Drag to change the order of the numbers</translation>
     </message>
     <message>
-        <source>%1 × %2 px</source>
-        <translation>%1 × %2 px</translation>
-    </message>
-    <message>
         <source>Noch keine Objekte</source>
         <translation>No objects yet</translation>
     </message>
@@ -1218,6 +1222,34 @@ Ctrl+S saves straight into the folder from the settings</translation>
     <message>
         <source>Das nächste aufgenommene oder geöffnete Bild beginnt mit der Nummer nach der höchsten in diesem Bild.</source>
         <translation>The next image captured or opened starts with the number after the highest one in this image.</translation>
+    </message>
+    <message>
+        <source>Breite</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source>Höhe</source>
+        <translation>Height</translation>
+    </message>
+    <message>
+        <source>Pixel</source>
+        <translation>Pixels</translation>
+    </message>
+    <message>
+        <source>Verhältnis</source>
+        <translation>Ratio</translation>
+    </message>
+    <message>
+        <source>Der Rahmen bekommt genau diese Grösse</source>
+        <translation>The frame gets exactly this size</translation>
+    </message>
+    <message>
+        <source>Der Rahmen behält dieses Seitenverhältnis, die Grösse ist frei</source>
+        <translation>The frame keeps this aspect ratio, its size is free</translation>
+    </message>
+    <message>
+        <source>Ausschnitt: %1 × %2 px</source>
+        <translation>Selection: %1 × %2 px</translation>
     </message>
 </context>
 <context>
@@ -1311,6 +1343,121 @@ Click to open in the editor</translation>
     <message>
         <source>Text: %1</source>
         <translation>Text: %1</translation>
+    </message>
+</context>
+<context>
+    <name>ResizeDialog</name>
+    <message>
+        <source>Anker</source>
+        <translation>Anchor</translation>
+    </message>
+    <message>
+        <source>Dieser Teil des Bildes bleibt, wenn etwas abgeschnitten wird</source>
+        <translation>This part of the image stays when something is cut off</translation>
+    </message>
+    <message>
+        <source>Nächster Nachbar</source>
+        <translation>Nearest neighbour</translation>
+    </message>
+    <message>
+        <source>Bilinear</source>
+        <translation>Bilinear</translation>
+    </message>
+    <message>
+        <source>Lanczos 3</source>
+        <translation>Lanczos 3</translation>
+    </message>
+    <message>
+        <source>Bikubisch</source>
+        <translation>Bicubic</translation>
+    </message>
+    <message>
+        <source>Bildgrösse</source>
+        <translation>Image size</translation>
+    </message>
+    <message>
+        <source>Skalieren</source>
+        <translation>Scale</translation>
+    </message>
+    <message>
+        <source>Das Bild wird auf die Grösse neu berechnet</source>
+        <translation>The image is resampled to the size</translation>
+    </message>
+    <message>
+        <source>Zuschneiden</source>
+        <translation>Crop</translation>
+    </message>
+    <message>
+        <source>Das Bild wird nur zugeschnitten, nicht neu berechnet</source>
+        <translation>The image is only cropped, not resampled</translation>
+    </message>
+    <message>
+        <source>Breite</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source>Höhe</source>
+        <translation>Height</translation>
+    </message>
+    <message>
+        <source>Grösse</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Neu berechnen</source>
+        <translation>Resample</translation>
+    </message>
+    <message>
+        <source>Kopiert Pixel: scharf und kantig, für ganze Faktoren wie 50 % oder 200 %</source>
+        <translation>Copies pixels: crisp and blocky, for whole factors such as 50 % or 200 %</translation>
+    </message>
+    <message>
+        <source>Weich</source>
+        <translation>Soft</translation>
+    </message>
+    <message>
+        <source>Schärfer als bilinear, für Bildschirmfotos meist die beste Wahl</source>
+        <translation>Sharper than bilinear, usually the best choice for screenshots</translation>
+    </message>
+    <message>
+        <source>Am schärfsten, an harten Kanten mit leichten Säumen</source>
+        <translation>Sharpest, with slight fringes at hard edges</translation>
+    </message>
+    <message>
+        <source>Abbrechen</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Anwenden</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <source>Seitenverhältnis beibehalten: Klicken, um Breite und Höhe einzeln zu wählen</source>
+        <translation>Aspect ratio kept: click to choose width and height separately</translation>
+    </message>
+    <message>
+        <source>Breite und Höhe einzeln: Klicken, um das Seitenverhältnis beizubehalten</source>
+        <translation>Width and height separately: click to keep the aspect ratio</translation>
+    </message>
+    <message>
+        <source>Seitenverhältnis beibehalten</source>
+        <translation>Keep aspect ratio</translation>
+    </message>
+    <message>
+        <source>Ergebnis: %1 × %2 px</source>
+        <translation>Result: %1 × %2 px</translation>
+    </message>
+    <message>
+        <source> (%1 %)</source>
+        <translation> (%1 %)</translation>
+    </message>
+    <message>
+        <source>Ein Teil des Bildes wird abgeschnitten; der Anker bestimmt, welcher bleibt.</source>
+        <translation>Part of the image is cut off; the anchor decides which part stays.</translation>
+    </message>
+    <message>
+        <source>Vergrössern macht das Bild nicht schärfer.</source>
+        <translation>Enlarging does not make the image sharper.</translation>
     </message>
 </context>
 <context>
