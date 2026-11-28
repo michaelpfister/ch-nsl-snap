@@ -364,9 +364,10 @@ void EditorView::beginCropEditing()
 
 void EditorView::endCropEditing()
 {
-    // Leaving the tool keeps what the user set up, like Enter.
-    applyCrop();
+    // Leaving the tool forgets an unconfirmed draft: only Enter, a double
+    // click or "Zuschneiden" crop (D-020).
     m_cropDrag = CropDrag::None;
+    m_cropDraft = m_scene->cropRect();
     setSceneRect(QRectF()); // follow the scene rect, i.e. the crop, again
     if (m_fitMode)
         updateFit();

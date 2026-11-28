@@ -55,7 +55,7 @@ public:
 
     // Crop tool (F-12): while it is active the whole image is shown and the
     // user adjusts a draft rectangle; applyCrop() turns it into an undo
-    // step, cancelCrop() forgets it. Leaving the tool applies it.
+    // step, cancelCrop() forgets it. Leaving the tool forgets it too.
     QRect cropDraft() const { return m_cropDraft; }
     void setCropDraft(const QRect &rect);
     // A typed size: the draft keeps its top left corner and moves back

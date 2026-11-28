@@ -781,9 +781,10 @@ void MainWindow::resizeImage()
 {
     if (!m_view->hasImage() || AppDialog::isOpen())
         return;
-    // A crop being set up counts first, so the dialog starts from it.
+    // An unconfirmed crop draft is dropped, as when changing the tool
+    // (D-020); the dialog starts from the current crop.
     if (m_toolRail->currentTool() == ToolId::Crop)
-        finishCrop(true);
+        finishCrop(false);
     m_view->finishTextEditing();
 
     EditorScene *scene = m_view->editorScene();

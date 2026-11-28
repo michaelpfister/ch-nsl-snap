@@ -348,8 +348,18 @@ private slots:
         m_view->cancelCrop();
         QCOMPARE(m_view->cropDraft(), QRect(0, 0, 1600, 1200));
 
-        // Leaving the tool keeps the draft, and the fit follows the crop.
+        // Leaving the tool does not crop: the draft is dropped (D-020).
         m_view->setCropDraft(QRect(100, 100, 400, 300));
+        m_view->setTool(ToolId::Select);
+        QVERIFY(!m_view->editorScene()->isCropped());
+        QCOMPARE(m_stack->count(), 0);
+        QCOMPARE(m_view->sceneRect(), QRectF(0, 0, 1600, 1200));
+        m_view->setTool(ToolId::Crop);
+        QCOMPARE(m_view->cropDraft(), QRect(0, 0, 1600, 1200));
+
+        // Applied, the fit follows the crop when the tool is left.
+        m_view->setCropDraft(QRect(100, 100, 400, 300));
+        m_view->applyCrop();
         m_view->setTool(ToolId::Select);
         QCOMPARE(m_view->editorScene()->cropRect(), QRect(100, 100, 400, 300));
         QCOMPARE(m_view->sceneRect(), QRectF(100, 100, 400, 300));
