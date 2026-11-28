@@ -58,6 +58,9 @@ public:
     // step, cancelCrop() forgets it. Leaving the tool applies it.
     QRect cropDraft() const { return m_cropDraft; }
     void setCropDraft(const QRect &rect);
+    // A typed size: the draft keeps its top left corner and moves back
+    // onto the image if it would stick out; at most the whole image.
+    void setCropDraftSize(const QSize &size);
     void applyCrop();
     void cancelCrop();
 

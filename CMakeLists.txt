@@ -54,6 +54,8 @@ add_library(nsl_snap_core STATIC
     src/app/PropertiesPanel.h
     src/app/RecentCaptures.cpp
     src/app/RecentCaptures.h
+    src/app/ResizeDialog.cpp
+    src/app/ResizeDialog.h
     src/app/Settings.cpp
     src/app/Settings.h
     src/app/SettingsDialog.cpp
@@ -86,6 +88,8 @@ add_library(nsl_snap_core STATIC
     src/editor/ArrowStyle.h
     src/editor/Commands.cpp
     src/editor/Commands.h
+    src/editor/ImageResize.cpp
+    src/editor/ImageResize.h
     src/editor/DimItem.cpp
     src/editor/DimItem.h
     src/editor/DimSettings.h
@@ -114,6 +118,8 @@ add_library(nsl_snap_core STATIC
     src/editor/Tool.h
     src/imaging/Blur.cpp
     src/imaging/Blur.h
+    src/imaging/Resample.cpp
+    src/imaging/Resample.h
     src/imaging/TextSample.cpp
     src/imaging/TextSample.h
     src/imaging/WindowImage.cpp
@@ -175,7 +181,7 @@ target_link_libraries(nsl_snap_core PUBLIC Qt6::Widgets Qt6::Svg Qt6::Network Qt
 # Image processing runs over millions of pixels; keep it fast in debug
 # builds too, otherwise the blur takes half a second (F-27).
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    set_source_files_properties(src/imaging/Blur.cpp src/imaging/WindowImage.cpp
+    set_source_files_properties(src/imaging/Blur.cpp src/imaging/Resample.cpp src/imaging/WindowImage.cpp
         PROPERTIES COMPILE_OPTIONS "-O2")
 endif()
 

@@ -4,6 +4,7 @@
 #include "editor/FrameItem.h"
 #include "editor/RectItem.h"
 #include "imaging/Blur.h"
+#include "imaging/Resample.h"
 
 #include <QGraphicsPixmapItem>
 #include <QPainter>
@@ -50,6 +51,14 @@ void EditorScene::setCropRect(const QRect &rect)
     emit annotationsChanged(); // the list and the numbers change with it
 }
 
+void EditorScene::setImageResize(const ImageResize &resize)
+{
+    if (resize == m_resize)
+        return;
+    m_resize = resize;
+    emit imageResizeChanged();
+}
+
 void EditorScene::setDimSettings(const DimSettings &settings)
 {
     if (settings == m_dim)
@@ -88,6 +97,11 @@ void EditorScene::clearAll()
     m_dimItem = nullptr;
     m_baseImage = QImage();
     m_crop = QRect();
+    // A new image starts unscaled; the last method stays for the dialog.
+    if (m_resize.isScaled()) {
+        m_resize.scaleX = m_resize.scaleY = 1.0;
+        emit imageResizeChanged();
+    }
     m_scale = 1.0;
     m_blurred.clear();
     m_dimLayer = QPixmap();
@@ -128,8 +142,15 @@ QImage EditorScene::renderImage()
     painter.end();
     m_exporting = false;
 
+    // Image size (F-13): scaled at the very end, so annotations are drawn
+    // at full resolution and shrink with the image.
+    const QSize size = resultSize();
+    if (size != out.size())
+        out = Resample::scaled(out, size, m_resize.method);
+
     QImage result = out.convertToFormat(QImage::Format_ARGB32);
-    setScaleMetadata(result, m_scale);
+    // A HiDPI capture shrunk to half is a capture at scale 1 (D-015).
+    setScaleMetadata(result, m_scale * m_resize.scaleX);
     return result;
 }
 

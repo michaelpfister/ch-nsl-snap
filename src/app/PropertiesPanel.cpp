@@ -20,6 +20,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QDropEvent>
+#include <QKeyEvent>
 #include <QListView>
 #include <QListWidget>
 
@@ -66,6 +67,22 @@ protected:
         event->accept();
         if (from >= 0 && from != to && onMove)
             onMove(from, std::clamp(to, 0, count() - 1));
+    }
+};
+
+// A number field that keeps Enter for itself: Enter takes the typed value
+// and does not reach the window (where it would confirm the crop).
+class EnterSpinBox : public QSpinBox
+{
+public:
+    using QSpinBox::QSpinBox;
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        QSpinBox::keyPressEvent(event);
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+            event->accept(); // QSpinBox ignores it, so it would go on
     }
 };
 
@@ -468,9 +485,38 @@ PropertiesPanel::PropertiesPanel(QWidget *parent)
     cropLayout->setContentsMargins(0, 0, 0, 0);
     cropLayout->setSpacing(8);
     cropLayout->addWidget(sectionLabel(tr("Grösse"), this));
-    m_cropSize = new QLabel(this);
-    m_cropSize->setAccessibleName(tr("Grösse"));
-    cropLayout->addWidget(m_cropSize);
+    // Width and height can be typed; the frame keeps its top left corner
+    // and is then moved on the canvas (F-12).
+    const auto cropField = [this](const QString &name) {
+        auto *field = new EnterSpinBox(this);
+        field->setRange(1, 1);
+        field->setSuffix(QStringLiteral(" px"));
+        field->setAccessibleName(name);
+        field->setKeyboardTracking(false); // a value per Enter or focus change, not per digit
+        return field;
+    };
+    m_cropWidth = cropField(tr("Breite"));
+    m_cropWidth->setObjectName(QStringLiteral("CropWidth"));
+    m_cropHeight = cropField(tr("Höhe"));
+    m_cropHeight->setObjectName(QStringLiteral("CropHeight"));
+    auto *cropSizeRow = new QHBoxLayout;
+    cropSizeRow->setSpacing(6);
+    cropSizeRow->addWidget(m_cropWidth, 1);
+    auto *times = new QLabel(QStringLiteral("×"), this);
+    times->setProperty("role", QStringLiteral("muted"));
+    cropSizeRow->addWidget(times);
+    cropSizeRow->addWidget(m_cropHeight, 1);
+    cropLayout->addLayout(cropSizeRow);
+    m_cropResult = new QLabel(this);
+    m_cropResult->setProperty("role", QStringLiteral("hint"));
+    m_cropResult->hide();
+    cropLayout->addWidget(m_cropResult);
+    const auto emitCropSize = [this] {
+        if (!m_updating)
+            emit cropSizeEdited(QSize(m_cropWidth->value(), m_cropHeight->value()));
+    };
+    connect(m_cropWidth, &QSpinBox::valueChanged, this, emitCropSize);
+    connect(m_cropHeight, &QSpinBox::valueChanged, this, emitCropSize);
     cropLayout->addSpacing(8);
     auto *cropButtons = new QHBoxLayout;
     auto *applyCrop = new QPushButton(tr("Zuschneiden"), this);
@@ -486,6 +532,11 @@ PropertiesPanel::PropertiesPanel(QWidget *parent)
     cropHint->setProperty("role", QStringLiteral("hint"));
     cropHint->setWordWrap(true);
     cropLayout->addWidget(cropHint);
+    cropLayout->addSpacing(8);
+    auto *resize = textButtonFor(tr("Bildgrösse ändern …"), this);
+    resize->setToolTip(tr("Bild auf eine Grösse in Pixeln skalieren (Ctrl+Alt+I)"));
+    connect(resize, &QPushButton::clicked, this, &PropertiesPanel::resizeRequested);
+    cropLayout->addWidget(resize, 0, Qt::AlignLeft);
     connect(applyCrop, &QPushButton::clicked, this, &PropertiesPanel::cropApplyRequested);
     connect(resetCrop, &QPushButton::clicked, this, &PropertiesPanel::cropResetRequested);
     m_cropSection->hide();
@@ -669,10 +720,25 @@ void PropertiesPanel::setMarkerStyle(const MarkerStyle &style)
     m_markerColors->setColor(style.color);
 }
 
-void PropertiesPanel::setCropSize(const QSize &size)
+void PropertiesPanel::setCrop(const QSize &size, const QSize &maximum, const QSize &result)
 {
-    m_cropSize->setText(size.isEmpty() ? QStringLiteral("–")
-                                       : tr("%1 × %2 px").arg(size.width()).arg(size.height()));
+    m_updating = true;
+    for (QSpinBox *field : {m_cropWidth, m_cropHeight}) {
+        field->setEnabled(!size.isEmpty());
+        if (size.isEmpty())
+            field->clear();
+    }
+    if (!size.isEmpty()) {
+        m_cropWidth->setRange(1, std::max(1, maximum.width()));
+        m_cropHeight->setRange(1, std::max(1, maximum.height()));
+        m_cropWidth->setValue(size.width());
+        m_cropHeight->setValue(size.height());
+    }
+    m_updating = false;
+    const bool scaled = !size.isEmpty() && !result.isEmpty() && result != size;
+    if (scaled)
+        m_cropResult->setText(tr("Mit der Bildgrösse: %1 × %2 px").arg(result.width()).arg(result.height()));
+    m_cropResult->setVisible(scaled);
 }
 
 TextStyle PropertiesPanel::textStyle() const

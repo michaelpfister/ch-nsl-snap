@@ -3,6 +3,7 @@
 #include "editor/ArrowStyle.h"
 #include "editor/DimSettings.h"
 #include "editor/FrameStyle.h"
+#include "editor/ImageResize.h"
 #include "editor/MarkerStyle.h"
 #include "editor/RedactStyle.h"
 #include "editor/ReplaceStyle.h"
@@ -50,8 +51,15 @@ public:
     void setCropRect(const QRect &rect);
     bool isCropped() const { return m_crop != m_baseImage.rect(); }
 
+    // Image size (F-13): the crop is scaled by this when exported. Change
+    // it through SetImageResizeCommand for undo.
+    ImageResize imageResize() const { return m_resize; }
+    void setImageResize(const ImageResize &resize);
+    // The size of the result: the crop, scaled.
+    QSize resultSize() const { return m_resize.resultSize(m_crop.size()); }
+
     // The result as exported (F-40, F-41): base image plus annotations,
-    // without selection handles.
+    // without selection handles, cropped and scaled to resultSize().
     QImage renderImage();
     bool isExporting() const { return m_exporting; }
 
@@ -130,6 +138,7 @@ signals:
     void annotationsChanged();
     void dimSettingsChanged();
     void cropChanged();
+    void imageResizeChanged();
     void firstNumberChanged(int number);
 
 private:
@@ -137,6 +146,7 @@ private:
     QGraphicsPixmapItem *m_base = nullptr;
     QImage m_baseImage;
     QRect m_crop;
+    ImageResize m_resize;
     double m_scale = 1.0;
     bool m_exporting = false;
     bool m_smoothBase = true;

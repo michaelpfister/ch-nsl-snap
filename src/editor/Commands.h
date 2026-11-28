@@ -3,6 +3,7 @@
 #include "editor/ArrowStyle.h"
 #include "editor/DimSettings.h"
 #include "editor/FrameStyle.h"
+#include "editor/ImageResize.h"
 #include "editor/MarkerStyle.h"
 #include "editor/RedactStyle.h"
 #include "editor/ReplaceStyle.h"
@@ -279,4 +280,19 @@ private:
     EditorScene *m_scene;
     QRect m_before;
     QRect m_after;
+};
+
+// Image size (F-13): the scale of the result. The dialog pushes it in one
+// macro with the SetCropCommand that cuts the image to the new aspect ratio.
+class SetImageResizeCommand : public QUndoCommand
+{
+public:
+    SetImageResizeCommand(EditorScene *scene, const ImageResize &resize);
+    void redo() override;
+    void undo() override;
+
+private:
+    EditorScene *m_scene;
+    ImageResize m_before;
+    ImageResize m_after;
 };

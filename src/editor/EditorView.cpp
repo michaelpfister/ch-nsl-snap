@@ -350,6 +350,17 @@ void EditorView::setCropDraft(const QRect &rect)
     emit cropDraftChanged(m_cropDraft);
 }
 
+void EditorView::setCropDraftSize(const QSize &size)
+{
+    if (m_tool != ToolId::Crop || !hasImage() || size.isEmpty())
+        return;
+    const QRect image = m_scene->baseImage().rect();
+    QRect draft(m_cropDraft.topLeft(), size.boundedTo(image.size()));
+    draft.moveLeft(std::clamp(draft.left(), image.left(), image.right() + 1 - draft.width()));
+    draft.moveTop(std::clamp(draft.top(), image.top(), image.bottom() + 1 - draft.height()));
+    setCropDraft(draft);
+}
+
 void EditorView::applyCrop()
 {
     if (m_tool != ToolId::Crop || !hasImage() || m_cropDraft.isEmpty() || m_cropDraft == m_scene->cropRect())

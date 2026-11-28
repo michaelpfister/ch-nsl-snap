@@ -49,8 +49,10 @@ public:
 
     // Shows these property groups and hides the others.
     void showSections(const QList<PanelSection> &sections);
-    // Size of the crop draft (F-12), in image pixels.
-    void setCropSize(const QSize &size);
+    // Size of the crop draft (F-12), in image pixels, at most `maximum`
+    // (the image). `result` is its size after the image size (F-13), shown
+    // only when it differs.
+    void setCrop(const QSize &size, const QSize &maximum, const QSize &result);
     // The look of free texts; the text itself is typed on the canvas.
     TextStyle textStyle() const;
     // Shows `style` without emitting textStyleChanged.
@@ -122,6 +124,10 @@ signals:
     // "Zuschneiden" and "Ganzes Bild" in the crop section (F-12).
     void cropApplyRequested();
     void cropResetRequested();
+    // The user typed a width or height for the crop draft.
+    void cropSizeEdited(const QSize &size);
+    // "Bildgrösse ändern" (F-13).
+    void resizeRequested();
     // The user changed the dim switch or one of its sliders (F-27).
     void dimSettingsChanged(const DimSettings &settings);
     // The user changed the number the numbering starts from (F-24).
@@ -156,7 +162,9 @@ private:
     QSpinBox *m_textSize = nullptr;
     QCheckBox *m_textBold = nullptr;
     QButtonGroup *m_textBox = nullptr;
-    QLabel *m_cropSize = nullptr;
+    QSpinBox *m_cropWidth = nullptr;
+    QSpinBox *m_cropHeight = nullptr;
+    QLabel *m_cropResult = nullptr;
     QLineEdit *m_replaceText = nullptr;
     QFontComboBox *m_replaceFont = nullptr;
     QSpinBox *m_replaceSize = nullptr;

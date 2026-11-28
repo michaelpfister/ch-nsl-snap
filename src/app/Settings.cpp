@@ -400,6 +400,19 @@ void setMarkerStyle(const MarkerStyle &style)
     QSettings().setValue("styles/marker/color", style.color.name());
 }
 
+Resample::Method resampleMethod()
+{
+    const int method = QSettings().value("styles/resize/method", int(Resample::Method::Bicubic)).toInt();
+    if (method >= int(Resample::Method::Nearest) && method <= int(Resample::Method::Lanczos3))
+        return Resample::Method(method);
+    return Resample::Method::Bicubic;
+}
+
+void setResampleMethod(Resample::Method method)
+{
+    QSettings().setValue("styles/resize/method", int(method));
+}
+
 RedactStyle redactStyle()
 {
     const QSettings settings;

@@ -602,6 +602,119 @@ private slots:
         QCOMPARE(m_scene->cropRect(), QRect(0, 0, 300, 50));
     }
 
+    // --- Image size (F-13) ---
+
+    void linkedScaleKeepsTheCrop()
+    {
+        // 200 × 100 to 100 × 50: no cut, half the size.
+        const ImageSize::Plan plan = ImageSize::plan(QRect(0, 0, 200, 100), QRect(0, 0, 200, 100), ImageResize(),
+                                                     QSize(100, 50), ImageSize::Mode::Scale, {},
+                                                     Resample::Method::Bicubic);
+        QCOMPARE(plan.crop, QRect(0, 0, 200, 100));
+        QCOMPARE(plan.resize.scaleX, 0.5);
+        QCOMPARE(plan.resize.scaleY, 0.5);
+        QCOMPARE(plan.result, QSize(100, 50));
+        QVERIFY(!plan.cuts);
+
+        // An odd size with the rounded linked height: still no cut.
+        const ImageSize::Plan odd = ImageSize::plan(QRect(0, 0, 1333, 777), QRect(0, 0, 1333, 777), ImageResize(),
+                                                    QSize(500, 291), ImageSize::Mode::Scale, {},
+                                                    Resample::Method::Bicubic);
+        QCOMPARE(odd.crop, QRect(0, 0, 1333, 777));
+        QCOMPARE(odd.result, QSize(500, 291));
+    }
+
+    void unlinkedScaleCutsAtTheAnchor()
+    {
+        const QRect image(0, 0, 200, 100);
+        // Square from 2:1: 100 px of the width go, the anchor says where.
+        ImageSize::Plan left = ImageSize::plan(image, image, ImageResize(), QSize(50, 50), ImageSize::Mode::Scale,
+                                               {0, 1}, Resample::Method::Bicubic);
+        QCOMPARE(left.crop, QRect(0, 0, 100, 100));
+        QCOMPARE(left.result, QSize(50, 50));
+        QVERIFY(left.cuts);
+        ImageSize::Plan middle = ImageSize::plan(image, image, ImageResize(), QSize(50, 50), ImageSize::Mode::Scale,
+                                                 {1, 1}, Resample::Method::Bicubic);
+        QCOMPARE(middle.crop, QRect(50, 0, 100, 100));
+        ImageSize::Plan right = ImageSize::plan(image, image, ImageResize(), QSize(50, 50), ImageSize::Mode::Scale,
+                                                {2, 0}, Resample::Method::Bicubic);
+        QCOMPARE(right.crop, QRect(100, 0, 100, 100));
+
+        // Taller than the crop: the height is cut, inside an existing crop.
+        ImageSize::Plan bottom = ImageSize::plan(image, QRect(20, 10, 100, 80), ImageResize(), QSize(100, 40),
+                                                 ImageSize::Mode::Scale, {1, 2}, Resample::Method::Bicubic);
+        QCOMPARE(bottom.crop, QRect(20, 50, 100, 40));
+        QVERIFY(!bottom.resize.isScaled());
+    }
+
+    void cutModeKeepsTheScale()
+    {
+        const QRect image(0, 0, 200, 100);
+        ImageResize half;
+        half.scaleX = half.scaleY = 0.5;
+        // 60 × 30 result px at scale 0.5 are 120 × 60 image px, top right.
+        ImageSize::Plan plan = ImageSize::plan(image, image, half, QSize(60, 30), ImageSize::Mode::Cut, {2, 0},
+                                               Resample::Method::Bicubic);
+        QCOMPARE(plan.crop, QRect(80, 0, 120, 60));
+        QCOMPARE(plan.resize, half);
+        QCOMPARE(plan.result, QSize(60, 30));
+        QVERIFY(plan.cuts);
+
+        // Growing again from a small crop: stays on the image.
+        plan = ImageSize::plan(image, QRect(150, 40, 40, 40), ImageResize(), QSize(100, 100), ImageSize::Mode::Cut,
+                               {1, 1}, Resample::Method::Bicubic);
+        QCOMPARE(plan.crop, QRect(100, 0, 100, 100));
+        QVERIFY(!plan.cuts);
+    }
+
+    void resizeScalesTheExportAndUndoes()
+    {
+        QImage base(200, 100, QImage::Format_ARGB32);
+        base.fill(kBlue);
+        m_scene->setBaseImage(base, 2.0);
+        auto *frame = new FrameItem(QRectF(20, 20, 100, 60), squareStyle(kRed, 4), 1.0);
+        m_stack->push(new AddItemsCommand(m_scene, {frame}, QStringLiteral("add")));
+
+        ImageResize half;
+        half.scaleX = half.scaleY = 0.5;
+        QSignalSpy changed(m_scene, &EditorScene::imageResizeChanged);
+        m_stack->push(new SetImageResizeCommand(m_scene, half));
+        QCOMPARE(changed.count(), 1);
+        QCOMPARE(m_scene->resultSize(), QSize(100, 50));
+        const QImage out = m_scene->renderImage();
+        QCOMPARE(out.size(), QSize(100, 50));
+        // The frame shrinks with the image: its left line at x 10 to 11.
+        QVERIFY(out.pixelColor(10, 25).red() > 150);
+        QCOMPARE(out.pixelColor(40, 25), kBlue);
+        // A scale-2 capture at half the size is a scale-1 image (D-015).
+        QCOMPARE(EditorScene::scaleFromMetadata(out), 1.0);
+        QCOMPARE(m_scene->baseImage().size(), QSize(200, 100)); // the original stays
+        QVERIFY(frame->isVisible());
+
+        m_stack->undo();
+        QVERIFY(!m_scene->imageResize().isScaled());
+        QCOMPARE(m_scene->renderImage().size(), QSize(200, 100));
+
+        // A later crop is scaled the same way.
+        m_stack->redo();
+        m_stack->push(new SetCropCommand(m_scene, QRect(0, 0, 100, 100)));
+        QCOMPARE(m_scene->resultSize(), QSize(50, 50));
+    }
+
+    void newImageIsNotScaled()
+    {
+        ImageResize half;
+        half.scaleX = half.scaleY = 0.5;
+        half.method = Resample::Method::Lanczos3;
+        m_stack->push(new SetImageResizeCommand(m_scene, half));
+        m_stack->clear();
+        QImage base(300, 50, QImage::Format_ARGB32);
+        base.fill(Qt::white);
+        m_scene->setBaseImage(base, 1.0);
+        QVERIFY(!m_scene->imageResize().isScaled());
+        QCOMPARE(m_scene->renderImage().size(), QSize(300, 50));
+    }
+
     // --- Free text (F-25) ---
 
     void textStyleKeepsEachText()

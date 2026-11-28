@@ -458,3 +458,23 @@ void SetCropCommand::undo()
 {
     m_scene->setCropRect(m_before);
 }
+
+// --- Image size ----------------------------------------------------------
+
+SetImageResizeCommand::SetImageResizeCommand(EditorScene *scene, const ImageResize &resize)
+    : QUndoCommand(QCoreApplication::translate("Commands", "Bildgrösse ändern"))
+    , m_scene(scene)
+    , m_before(scene->imageResize())
+    , m_after(resize)
+{
+}
+
+void SetImageResizeCommand::redo()
+{
+    m_scene->setImageResize(m_after);
+}
+
+void SetImageResizeCommand::undo()
+{
+    m_scene->setImageResize(m_before);
+}
