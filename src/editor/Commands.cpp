@@ -459,22 +459,69 @@ void SetCropCommand::undo()
     m_scene->setCropRect(m_before);
 }
 
-// --- Image size ----------------------------------------------------------
+// --- Image size ---------------------------------------------------------
 
-SetImageResizeCommand::SetImageResizeCommand(EditorScene *scene, const ImageResize &resize)
+ResizeImageCommand::ResizeImageCommand(EditorScene *scene, const QRect &keep, const QSize &size,
+                                       Resample::Method method)
     : QUndoCommand(QCoreApplication::translate("Commands", "Bildgrösse ändern"))
     , m_scene(scene)
-    , m_before(scene->imageResize())
-    , m_after(resize)
 {
+    // All annotations, also the ones hidden by the crop.
+    for (QGraphicsItem *item : scene->items()) {
+        if (auto *annotation = dynamic_cast<RectItem *>(item))
+            m_items << annotation;
+    }
+    m_before.image = scene->baseImage();
+    m_before.scale = scene->imageScale();
+    m_before.crop = scene->cropRect();
+
+    // The new image: the kept part, resampled once here (redo is then
+    // instant). Kept as ARGB32 like captured images.
+    const QRect part = keep.intersected(m_before.image.rect());
+    m_after.image = Resample::scaled(m_before.image.copy(part), size, method).convertToFormat(QImage::Format_ARGB32);
+    m_after.crop = m_after.image.rect();
+    const double sx = double(size.width()) / part.width();
+    const double sy = double(size.height()) / part.height();
+    // Line widths and fonts get one factor; the aspect ratio barely
+    // changes (ImageSize::plan cuts instead of stretching).
+    const double factor = (sx + sy) / 2.0;
+    m_after.scale = m_before.scale * factor;
+
+    // Image pixel p becomes (p - part.topLeft()) * (sx, sy). An item's scene
+    // point is its position plus a point of its rectangle, so the position
+    // moves and scales, the rectangle (and an arrow's line) only scales.
+    const QPointF offset = part.topLeft();
+    const auto scaled = [sx, sy](const QPointF &p) { return QPointF(p.x() * sx, p.y() * sy); };
+    for (RectItem *item : std::as_const(m_items)) {
+        const RectItem::Geometry g = item->geometry();
+        m_before.geometries << g;
+        RectItem::Geometry after;
+        after.pos = scaled(g.pos - offset);
+        after.rect = QRectF(scaled(g.rect.topLeft()), scaled(g.rect.bottomRight()));
+        after.line = QLineF(scaled(g.line.p1()), scaled(g.line.p2()));
+        after.scale = g.scale * factor;
+        m_after.geometries << after;
+    }
 }
 
-void SetImageResizeCommand::redo()
+void ResizeImageCommand::apply(const State &state)
 {
-    m_scene->setImageResize(m_after);
+    // The image first, so the items are checked against the new crop; the
+    // scene lets them take their computed places meanwhile.
+    m_scene->clearSelection();
+    m_scene->setReplacingImage(true);
+    for (int i = 0; i < m_items.size(); ++i)
+        m_items[i]->setGeometry(state.geometries[i]);
+    m_scene->setReplacingImage(false);
+    m_scene->replaceImage(state.image, state.scale, state.crop);
 }
 
-void SetImageResizeCommand::undo()
+void ResizeImageCommand::redo()
 {
-    m_scene->setImageResize(m_before);
+    apply(m_after);
+}
+
+void ResizeImageCommand::undo()
+{
+    apply(m_before);
 }

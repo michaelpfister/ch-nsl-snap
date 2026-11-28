@@ -22,6 +22,9 @@ public:
     QLineF line() const { return m_line; }
     void setLine(const QLineF &line);
 
+    Geometry geometry() const override;
+    void setGeometry(const Geometry &geometry) override;
+
     ArrowStyle style() const { return m_style; }
     void setStyle(const ArrowStyle &style);
 

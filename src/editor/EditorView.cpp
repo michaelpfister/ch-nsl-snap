@@ -49,6 +49,41 @@ QRect snappedRect(const QRectF &rect)
     return QRect(left, top, int(std::lround(r.right())) - left, int(std::lround(r.bottom())) - top);
 }
 
+// A rectangle with the aspect ratio `aspect` (width / height) from the fixed
+// corner `fixed` towards `towards`, as large as the pointer asks (the
+// larger of the two directions wins) but inside `bounds`.
+QRectF aspectFromCorner(const QPointF &fixed, const QPointF &towards, double aspect, const QRectF &bounds)
+{
+    const double dx = towards.x() - fixed.x();
+    const double dy = towards.y() - fixed.y();
+    const double maxWidth = dx >= 0 ? bounds.right() - fixed.x() : fixed.x() - bounds.left();
+    const double maxHeight = dy >= 0 ? bounds.bottom() - fixed.y() : fixed.y() - bounds.top();
+    double width = std::max(std::abs(dx), std::abs(dy) * aspect);
+    width = std::min({width, maxWidth, maxHeight * aspect});
+    const double height = width / aspect;
+    return QRectF(dx >= 0 ? fixed.x() : fixed.x() - width, dy >= 0 ? fixed.y() : fixed.y() - height, width, height);
+}
+
+// The same for an edge handle: the opposite edge stays at `fixed` (an x for
+// left/right, a y for top/bottom), the rectangle stays centred on `centre`
+// along that edge.
+QRectF aspectFromEdge(bool horizontal, double fixed, double moving, double centre, double aspect,
+                      const QRectF &bounds)
+{
+    // In "length" (along the drag) and "across" terms; horizontal: the
+    // left or right handle, the length is the width.
+    const double ratio = horizontal ? 1.0 / aspect : aspect; // across per length
+    const double lengthMax = moving >= fixed ? (horizontal ? bounds.right() : bounds.bottom()) - fixed
+                                             : fixed - (horizontal ? bounds.left() : bounds.top());
+    const double acrossMax = 2 * std::min(centre - (horizontal ? bounds.top() : bounds.left()),
+                                          (horizontal ? bounds.bottom() : bounds.right()) - centre);
+    const double length = std::min({std::abs(moving - fixed), lengthMax, acrossMax / ratio});
+    const double across = length * ratio;
+    const double start = moving >= fixed ? fixed : fixed - length;
+    return horizontal ? QRectF(start, centre - across / 2, length, across)
+                      : QRectF(centre - across / 2, start, across, length);
+}
+
 bool firstLocalFile(const QMimeData *mime, QString *path)
 {
     if (!mime || !mime->hasUrls())
@@ -318,7 +353,7 @@ void EditorView::beginCropEditing()
 {
     // Show the whole image, so the crop can also grow again.
     m_scene->clearSelection();
-    m_cropDraft = m_scene->cropRect();
+    m_cropDraft = withAspect(m_scene->cropRect());
     m_cropDrag = CropDrag::None;
     setSceneRect(QRectF(m_scene->baseImage().rect()));
     if (m_fitMode)
@@ -342,7 +377,7 @@ void EditorView::setCropDraft(const QRect &rect)
 {
     if (m_tool != ToolId::Crop || !hasImage())
         return;
-    const QRect draft = rect.intersected(m_scene->baseImage().rect());
+    const QRect draft = withAspect(rect.intersected(m_scene->baseImage().rect()));
     if (draft.isEmpty() || draft == m_cropDraft)
         return;
     m_cropDraft = draft;
@@ -359,6 +394,31 @@ void EditorView::setCropDraftSize(const QSize &size)
     draft.moveLeft(std::clamp(draft.left(), image.left(), image.right() + 1 - draft.width()));
     draft.moveTop(std::clamp(draft.top(), image.top(), image.bottom() + 1 - draft.height()));
     setCropDraft(draft);
+}
+
+void EditorView::setCropAspect(const QSize &ratio)
+{
+    m_cropAspect = ratio.isEmpty() ? 0.0 : double(ratio.width()) / ratio.height();
+    if (m_tool == ToolId::Crop && hasImage() && m_cropAspect > 0)
+        setCropDraft(m_cropDraft);
+}
+
+QRect EditorView::withAspect(const QRect &rect) const
+{
+    if (m_cropAspect <= 0 || rect.isEmpty())
+        return rect;
+    // Keep the centre and the width, unless the image is too small for it.
+    const QRect image = m_scene->baseImage().rect();
+    double width = std::min({double(rect.width()), double(image.width()), image.height() * m_cropAspect});
+    if (width / m_cropAspect > image.height())
+        width = image.height() * m_cropAspect;
+    const int w = std::max(1, int(std::lround(width)));
+    const int h = std::max(1, int(std::lround(width / m_cropAspect)));
+    QRect result(0, 0, std::min(w, image.width()), std::min(h, image.height()));
+    result.moveCenter(rect.center());
+    result.moveLeft(std::clamp(result.left(), image.left(), image.right() + 1 - result.width()));
+    result.moveTop(std::clamp(result.top(), image.top(), image.bottom() + 1 - result.height()));
+    return result;
 }
 
 void EditorView::applyCrop()
@@ -399,7 +459,8 @@ void EditorView::updateCropDrag(const QPointF &scenePos)
     QRect draft = m_cropDraft;
     switch (m_cropDrag) {
     case CropDrag::New: {
-        const QRect r = snappedRect(QRectF(m_cropPress, p));
+        const QRect r = snappedRect(m_cropAspect > 0 ? aspectFromCorner(m_cropPress, p, m_cropAspect, bounds)
+                                                     : QRectF(m_cropPress, p));
         const QSizeF onScreen = transform().mapRect(QRectF(r)).size();
         // A tiny drag is a click: keep the previous crop.
         draft = (onScreen.width() < kMinDrawSize || onScreen.height() < kMinDrawSize) ? m_cropAtPress : r;
@@ -416,16 +477,33 @@ void EditorView::updateCropDrag(const QPointF &scenePos)
     }
     case CropDrag::Handle: {
         QRectF r(m_cropAtPress);
-        switch (m_cropHandle) {
-        case 0: r.setTopLeft(p); break;
-        case 1: r.setTop(p.y()); break;
-        case 2: r.setTopRight(p); break;
-        case 3: r.setRight(p.x()); break;
-        case 4: r.setBottomRight(p); break;
-        case 5: r.setBottom(p.y()); break;
-        case 6: r.setBottomLeft(p); break;
-        case 7: r.setLeft(p.x()); break;
-        default: break;
+        if (m_cropAspect > 0) {
+            // The ratio stays: a corner moves against the opposite corner,
+            // an edge against the opposite edge, centred across it.
+            const QRectF a(m_cropAtPress);
+            switch (m_cropHandle) {
+            case 0: r = aspectFromCorner(a.bottomRight(), p, m_cropAspect, bounds); break;
+            case 2: r = aspectFromCorner(a.bottomLeft(), p, m_cropAspect, bounds); break;
+            case 4: r = aspectFromCorner(a.topLeft(), p, m_cropAspect, bounds); break;
+            case 6: r = aspectFromCorner(a.topRight(), p, m_cropAspect, bounds); break;
+            case 1: r = aspectFromEdge(false, a.bottom(), p.y(), a.center().x(), m_cropAspect, bounds); break;
+            case 5: r = aspectFromEdge(false, a.top(), p.y(), a.center().x(), m_cropAspect, bounds); break;
+            case 3: r = aspectFromEdge(true, a.left(), p.x(), a.center().y(), m_cropAspect, bounds); break;
+            case 7: r = aspectFromEdge(true, a.right(), p.x(), a.center().y(), m_cropAspect, bounds); break;
+            default: break;
+            }
+        } else {
+            switch (m_cropHandle) {
+            case 0: r.setTopLeft(p); break;
+            case 1: r.setTop(p.y()); break;
+            case 2: r.setTopRight(p); break;
+            case 3: r.setRight(p.x()); break;
+            case 4: r.setBottomRight(p); break;
+            case 5: r.setBottom(p.y()); break;
+            case 6: r.setBottomLeft(p); break;
+            case 7: r.setLeft(p.x()); break;
+            default: break;
+            }
         }
         const QRect snapped = snappedRect(r);
         if (snapped.width() >= 1 && snapped.height() >= 1)

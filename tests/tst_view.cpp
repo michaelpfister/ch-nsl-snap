@@ -1,5 +1,6 @@
 // Tests for zooming in the editor view (D-017).
 
+#include "app/PropertiesPanel.h"
 #include "app/ResizeDialog.h"
 #include "editor/EditorScene.h"
 #include "editor/EditorView.h"
@@ -11,6 +12,7 @@
 #include <QApplication>
 #include <QMouseEvent>
 #include <QSignalSpy>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QTest>
@@ -237,12 +239,78 @@ private slots:
         QCOMPARE(m_view->cropDraft(), QRect(500, 500, 400, 300));
     }
 
+    void cropKeepsAnAspectRatio()
+    {
+        // F-12, "Verhältnis": 1280 × 800 as a ratio (16:10) on the 4:3 image.
+        m_view->setZoom(0.5);
+        m_view->setTool(ToolId::Crop);
+        m_view->setCropAspect(QSize(1280, 800));
+        QCOMPARE(m_view->cropDraft(), QRect(0, 100, 1600, 1000)); // the largest, centred
+        QWidget *vp = m_view->viewport();
+
+        // A corner keeps the ratio, against the opposite corner.
+        drag(vp, m_view->mapFromScene(QPointF(1600, 1100)), m_view->mapFromScene(QPointF(800, 600)));
+        QCOMPARE(m_view->cropDraft(), QRect(0, 100, 800, 500));
+        // An edge too, centred across it, and only as far as the image allows.
+        drag(vp, m_view->mapFromScene(QPointF(800, 350)), m_view->mapFromScene(QPointF(1200, 350)));
+        QCOMPARE(m_view->cropDraft(), QRect(0, 0, 1120, 700));
+        // A new draft too.
+        drag(vp, m_view->mapFromScene(QPointF(1500, 1150)), m_view->mapFromScene(QPointF(1000, 1100)));
+        const QRect drawn = m_view->cropDraft();
+        // (The press lands on whole screen pixels, so its place varies by one.)
+        QCOMPARE(drawn.size(), QSize(500, 312));
+        QCOMPARE(drawn.left(), 1000);
+        // Moving keeps the size.
+        const QSize size = drawn.size();
+        drag(vp, m_view->mapFromScene(drawn.center()), m_view->mapFromScene(QPointF(100, 100)));
+        QCOMPARE(m_view->cropDraft().size(), size);
+
+        // Free again: the handles change one side.
+        m_view->setCropAspect(QSize());
+        m_view->setCropDraft(QRect(100, 100, 400, 400));
+        drag(vp, m_view->mapFromScene(QPointF(500, 300)), m_view->mapFromScene(QPointF(700, 300)));
+        QCOMPARE(m_view->cropDraft(), QRect(100, 100, 600, 400));
+    }
+
+    void cropPanelSwitchesBetweenPixelsAndRatio()
+    {
+        PropertiesPanel panel;
+        panel.setCrop(QSize(1280, 800), QSize(1600, 1200));
+        auto *width = panel.findChild<QSpinBox *>(QStringLiteral("CropWidth"));
+        auto *height = panel.findChild<QSpinBox *>(QStringLiteral("CropHeight"));
+        auto *ratio = panel.findChild<QPushButton *>(QStringLiteral("CropRatio"));
+        auto *pixels = panel.findChild<QPushButton *>(QStringLiteral("CropPixels"));
+        QVERIFY(width && height && ratio && pixels);
+        QSignalSpy sized(&panel, &PropertiesPanel::cropSizeEdited);
+        QSignalSpy aspect(&panel, &PropertiesPanel::cropAspectChanged);
+
+        width->setValue(1000); // pixels: a size
+        QCOMPARE(sized.count(), 1);
+        QCOMPARE(sized.last().first().toSize(), QSize(1000, 800));
+        panel.setCrop(QSize(1280, 800), QSize(1600, 1200));
+
+        ratio->click(); // the numbers become the ratio
+        QVERIFY(panel.isCropRatio());
+        QCOMPARE(aspect.last().first().toSize(), QSize(1280, 800));
+        width->setValue(16);
+        height->setValue(10);
+        QCOMPARE(aspect.last().first().toSize(), QSize(16, 10));
+        // The frame's size changes the hint, not the ratio.
+        panel.setCrop(QSize(800, 500), QSize(1600, 1200));
+        QCOMPARE(width->value(), 16);
+        QCOMPARE(sized.count(), 1);
+
+        pixels->click(); // free again, the fields show the size
+        QVERIFY(aspect.last().first().toSize().isEmpty());
+        QCOMPARE(width->value(), 800);
+        QCOMPARE(height->value(), 500);
+    }
+
     void resizeDialogLinksAndAnchors()
     {
         // F-13: linked fields keep the ratio; unlinked, a different ratio
         // cuts at the anchor.
-        ResizeDialog dialog(QRect(0, 0, 1600, 1200), QRect(0, 0, 1600, 1200), ImageResize(),
-                            Resample::Method::Bicubic);
+        ResizeDialog dialog(QRect(0, 0, 1600, 1200), QRect(0, 0, 1600, 1200), Resample::Method::Bicubic);
         auto *width = dialog.findChild<QSpinBox *>(QStringLiteral("ResizeWidth"));
         auto *height = dialog.findChild<QSpinBox *>(QStringLiteral("ResizeHeight"));
         auto *link = dialog.findChild<QToolButton *>(QStringLiteral("ResizeLink"));
@@ -263,10 +331,10 @@ private slots:
         QCOMPARE(width->value(), 800); // no longer follows
         QVERIFY(dialog.plan().cuts);
         QVERIFY(anchor->isEnabled());
-        QCOMPARE(dialog.plan().crop, QRect(200, 0, 1200, 1200));
+        QCOMPARE(dialog.plan().keep, QRect(200, 0, 1200, 1200));
         // The anchor's left column keeps the left part.
         QTest::mouseClick(anchor, Qt::LeftButton, {}, QPoint(10, anchor->height() / 2));
-        QCOMPARE(dialog.plan().crop, QRect(0, 0, 1200, 1200));
+        QCOMPARE(dialog.plan().keep, QRect(0, 0, 1200, 1200));
 
         // Linking again brings the height back to the ratio.
         link->click();

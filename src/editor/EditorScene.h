@@ -3,7 +3,6 @@
 #include "editor/ArrowStyle.h"
 #include "editor/DimSettings.h"
 #include "editor/FrameStyle.h"
-#include "editor/ImageResize.h"
 #include "editor/MarkerStyle.h"
 #include "editor/RedactStyle.h"
 #include "editor/ReplaceStyle.h"
@@ -51,15 +50,17 @@ public:
     void setCropRect(const QRect &rect);
     bool isCropped() const { return m_crop != m_baseImage.rect(); }
 
-    // Image size (F-13): the crop is scaled by this when exported. Change
-    // it through SetImageResizeCommand for undo.
-    ImageResize imageResize() const { return m_resize; }
-    void setImageResize(const ImageResize &resize);
-    // The size of the result: the crop, scaled.
-    QSize resultSize() const { return m_resize.resultSize(m_crop.size()); }
+    // Image size (F-13, D-050): a new image under the annotations, which
+    // the caller has already moved and scaled; `crop` usually is the whole
+    // new image. Change it through ResizeImageCommand for undo.
+    void replaceImage(const QImage &image, double scale, const QRect &crop);
+    // True while the annotations are being moved for replaceImage(): they
+    // keep the computed positions, also outside the image.
+    bool isReplacingImage() const { return m_replacingImage; }
+    void setReplacingImage(bool replacing) { m_replacingImage = replacing; }
 
     // The result as exported (F-40, F-41): base image plus annotations,
-    // without selection handles, cropped and scaled to resultSize().
+    // without selection handles.
     QImage renderImage();
     bool isExporting() const { return m_exporting; }
 
@@ -138,15 +139,17 @@ signals:
     void annotationsChanged();
     void dimSettingsChanged();
     void cropChanged();
-    void imageResizeChanged();
     void firstNumberChanged(int number);
 
 private:
+    // Hides annotations completely outside the crop, shows the others.
+    void updateHiddenAnnotations();
+
     QUndoStack *m_undoStack;
     QGraphicsPixmapItem *m_base = nullptr;
     QImage m_baseImage;
     QRect m_crop;
-    ImageResize m_resize;
+    bool m_replacingImage = false;
     double m_scale = 1.0;
     bool m_exporting = false;
     bool m_smoothBase = true;

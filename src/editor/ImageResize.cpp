@@ -3,14 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-QSize ImageResize::resultSize(const QSize &crop) const
-{
-    if (crop.isEmpty())
-        return {};
-    return QSize(std::max(1, int(std::lround(crop.width() * scaleX))),
-                 std::max(1, int(std::lround(crop.height() * scaleY))));
-}
-
 namespace ImageSize {
 
 namespace {
@@ -24,8 +16,7 @@ int placed(int start, int whole, int part, int position)
 
 } // namespace
 
-Plan plan(const QRect &image, const QRect &crop, const ImageResize &current, const QSize &target,
-          Mode mode, Anchor anchor, Resample::Method method)
+Plan plan(const QRect &image, const QRect &crop, const QSize &target, Mode mode, Anchor anchor)
 {
     Plan result;
     if (image.isEmpty() || crop.isEmpty() || target.isEmpty())
@@ -36,7 +27,7 @@ Plan plan(const QRect &image, const QRect &crop, const ImageResize &current, con
         // The largest part of the crop with the target's aspect ratio.
         // A target within a pixel of the crop's own ratio keeps the whole
         // crop: that is what linked fields give after rounding, and cutting
-        // a pixel there would be a surprise. Each axis gets its own factor.
+        // a pixel there would be a surprise.
         int width = crop.width();
         int height = crop.height();
         const auto near = [](double value, int wanted) { return std::abs(value - wanted) <= 1.0; };
@@ -48,32 +39,22 @@ Plan plan(const QRect &image, const QRect &crop, const ImageResize &current, con
             else
                 height = std::clamp(int(std::lround(double(crop.width()) * size.height() / size.width())), 1, crop.height());
         }
-        result.crop = QRect(placed(crop.left(), crop.width(), width, anchor.column),
+        result.keep = QRect(placed(crop.left(), crop.width(), width, anchor.column),
                             placed(crop.top(), crop.height(), height, anchor.row), width, height);
-        result.resize.scaleX = double(size.width()) / width;
-        result.resize.scaleY = double(size.height()) / height;
-        result.resize.method = method;
+        result.result = size;
     } else {
-        // The target in image pixels, at the current scale.
-        result.resize = current;
-        const int width = std::clamp(int(std::lround(size.width() / current.scaleX)), 1, image.width());
-        const int height = std::clamp(int(std::lround(size.height() / current.scaleY)), 1, image.height());
+        const int width = std::min(size.width(), image.width());
+        const int height = std::min(size.height(), image.height());
         // Placed in the current crop; when it is larger, it grows from
         // there and stays on the image.
         int left = placed(crop.left(), crop.width(), width, anchor.column);
         int top = placed(crop.top(), crop.height(), height, anchor.row);
         left = std::clamp(left, image.left(), image.right() + 1 - width);
         top = std::clamp(top, image.top(), image.bottom() + 1 - height);
-        result.crop = QRect(left, top, width, height);
+        result.keep = QRect(left, top, width, height);
+        result.result = result.keep.size();
     }
-    // Snap factors of practically 1 to exactly 1, so "Originalgrösse"
-    // gives the unscaled image.
-    if (std::abs(result.resize.scaleX - 1.0) < 1e-9)
-        result.resize.scaleX = 1.0;
-    if (std::abs(result.resize.scaleY - 1.0) < 1e-9)
-        result.resize.scaleY = 1.0;
-    result.result = result.resize.resultSize(result.crop.size());
-    result.cuts = !result.crop.contains(crop);
+    result.cuts = !result.keep.contains(crop);
     return result;
 }
 

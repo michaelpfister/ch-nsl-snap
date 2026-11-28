@@ -223,11 +223,11 @@ MainWindow::MainWindow(QWidget *parent)
     // Crop (F-12): the panel shows the draft's size and confirms or resets it.
     connect(m_view, &EditorView::cropDraftChanged, this, [this](const QRect &rect) {
         const EditorScene *scene = m_view->editorScene();
-        m_properties->setCrop(rect.size(), scene->baseImage().size(), scene->imageResize().resultSize(rect.size()));
+        m_properties->setCrop(rect.size(), scene->baseImage().size());
     });
     connect(m_properties, &PropertiesPanel::cropSizeEdited, m_view, &EditorView::setCropDraftSize);
-    connect(m_properties, &PropertiesPanel::resizeRequested, this, &MainWindow::resizeImage);
-    connect(scene, &EditorScene::imageResizeChanged, this, &MainWindow::updateImageInfo);
+    connect(m_properties, &PropertiesPanel::cropAspectChanged, m_view, &EditorView::setCropAspect);
+
     connect(m_view, &EditorView::cropConfirmed, this, [this] { finishCrop(true); });
     connect(m_properties, &PropertiesPanel::cropApplyRequested, this, [this] { finishCrop(true); });
     connect(m_properties, &PropertiesPanel::cropResetRequested, this, [this] {
@@ -787,22 +787,17 @@ void MainWindow::resizeImage()
     m_view->finishTextEditing();
 
     EditorScene *scene = m_view->editorScene();
-    const ImageResize current = scene->imageResize();
-    const Resample::Method method = current.isScaled() ? current.method : Settings::resampleMethod();
-    ResizeDialog dialog(scene->baseImage().rect(), scene->cropRect(), current, method, this);
+    ResizeDialog dialog(scene->baseImage().rect(), scene->cropRect(), Settings::resampleMethod(), this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     Settings::setResampleMethod(dialog.method());
     const ImageSize::Plan plan = dialog.plan();
-    if (plan.crop == scene->cropRect() && plan.resize == current)
-        return;
-    // One undo step: the cut to the new aspect ratio and the scale.
-    m_undoStack->beginMacro(tr("Bildgrösse ändern"));
-    if (plan.crop != scene->cropRect())
-        m_undoStack->push(new SetCropCommand(scene, plan.crop));
-    if (plan.resize != current)
-        m_undoStack->push(new SetImageResizeCommand(scene, plan.resize));
-    m_undoStack->endMacro();
+    // Scaling computes the pixels anew, so a later crop works on the new
+    // image (D-050); cutting is an ordinary crop.
+    if (plan.scales())
+        m_undoStack->push(new ResizeImageCommand(scene, plan.keep, plan.result, dialog.method()));
+    else if (plan.keep != scene->cropRect())
+        m_undoStack->push(new SetCropCommand(scene, plan.keep));
     if (m_view->isFitMode())
         m_view->fitToWindow();
 }
@@ -1478,15 +1473,14 @@ void MainWindow::updateImageInfo()
     const EditorScene *scene = m_view->editorScene();
     if (!scene->hasImage())
         return; // updateActions shows "Kein Bild"
-    // The size of the result: the crop (F-12), scaled (F-13).
-    const QSize size = scene->resultSize();
+    // The size of the result, i.e. of the crop (F-12).
+    const QSize size = scene->cropRect().size();
     QString text = tr("%1 · %2 × %3 px · %4×")
                        .arg(m_imageSource).arg(size.width()).arg(size.height())
                        .arg(QLocale().toString(scene->imageScale(), 'g', 3));
     if (scene->isCropped())
         text += tr(" · zugeschnitten");
-    if (scene->imageResize().isScaled())
-        text += tr(" · skaliert");
+
     m_imageInfo->setText(text);
 }
 

@@ -50,9 +50,10 @@ public:
     // Shows these property groups and hides the others.
     void showSections(const QList<PanelSection> &sections);
     // Size of the crop draft (F-12), in image pixels, at most `maximum`
-    // (the image). `result` is its size after the image size (F-13), shown
-    // only when it differs.
-    void setCrop(const QSize &size, const QSize &maximum, const QSize &result);
+    // (the image).
+    void setCrop(const QSize &size, const QSize &maximum);
+    // "Verhältnis" is chosen: the fields hold an aspect ratio.
+    bool isCropRatio() const;
     // The look of free texts; the text itself is typed on the canvas.
     TextStyle textStyle() const;
     // Shows `style` without emitting textStyleChanged.
@@ -124,10 +125,11 @@ signals:
     // "Zuschneiden" and "Ganzes Bild" in the crop section (F-12).
     void cropApplyRequested();
     void cropResetRequested();
-    // The user typed a width or height for the crop draft.
+    // The user typed a width or height for the crop draft ("Pixel").
     void cropSizeEdited(const QSize &size);
-    // "Bildgrösse ändern" (F-13).
-    void resizeRequested();
+    // The aspect ratio the crop draft keeps ("Verhältnis"), or an empty
+    // size for none ("Pixel").
+    void cropAspectChanged(const QSize &ratio);
     // The user changed the dim switch or one of its sliders (F-27).
     void dimSettingsChanged(const DimSettings &settings);
     // The user changed the number the numbering starts from (F-24).
@@ -165,6 +167,10 @@ private:
     QSpinBox *m_cropWidth = nullptr;
     QSpinBox *m_cropHeight = nullptr;
     QLabel *m_cropResult = nullptr;
+    QLabel *m_cropTimes = nullptr;
+    QButtonGroup *m_cropUnit = nullptr;
+    QSize m_cropSize;
+    QSize m_cropMaximum;
     QLineEdit *m_replaceText = nullptr;
     QFontComboBox *m_replaceFont = nullptr;
     QSpinBox *m_replaceSize = nullptr;
@@ -191,5 +197,7 @@ private:
     QSlider *m_dimBlur = nullptr;
     QListWidget *m_objects = nullptr;
     QColor m_mutedText;
+    // Shows the crop size or the ratio, as "Pixel" or "Verhältnis" says.
+    void updateCropFields();
     bool m_updating = false; // true while setFrameStyle/setObjects run
 };

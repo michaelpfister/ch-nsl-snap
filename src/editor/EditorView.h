@@ -61,6 +61,10 @@ public:
     // A typed size: the draft keeps its top left corner and moves back
     // onto the image if it would stick out; at most the whole image.
     void setCropDraftSize(const QSize &size);
+    // "Verhältnis" in the panel: the draft keeps the aspect ratio of
+    // `ratio` (e.g. 1280 × 800) while drawn and resized; an empty size
+    // frees it. Setting a ratio fits the draft to it at once.
+    void setCropAspect(const QSize &ratio);
     void applyCrop();
     void cancelCrop();
 
@@ -135,6 +139,9 @@ private:
     void updateCropDrag(const QPointF &scenePos);
     void updateCropCursor(const QPoint &viewPos);
     void drawCropOverlay(QPainter *painter);
+    // `rect` with the crop's aspect ratio, if one is set: same centre and
+    // width where the image allows, inside the image.
+    QRect withAspect(const QRect &rect) const;
     // Eyedropper: ends the pick with `color` (invalid = cancelled).
     void endColorPick(const QColor &color);
     void drawColorPickLoupe(QPainter *painter);
@@ -174,4 +181,5 @@ private:
     int m_cropHandle = -1;
     QPointF m_cropPress;
     QRect m_cropAtPress;
+    double m_cropAspect = 0.0; // width / height; 0 = free
 };

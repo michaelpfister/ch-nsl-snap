@@ -970,14 +970,6 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <source>Bildgrösse ändern (Ctrl+Alt+I)</source>
         <translation>Change image size (Ctrl+Alt+I)</translation>
     </message>
-    <message>
-        <source>Bildgrösse ändern</source>
-        <translation>Change image size</translation>
-    </message>
-    <message>
-        <source> · skaliert</source>
-        <translation> · scaled</translation>
-    </message>
 </context>
 <context>
     <name>MarkerItem</name>
@@ -1240,16 +1232,24 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <translation>Height</translation>
     </message>
     <message>
-        <source>Bildgrösse ändern …</source>
-        <translation>Change image size …</translation>
+        <source>Pixel</source>
+        <translation>Pixels</translation>
     </message>
     <message>
-        <source>Bild auf eine Grösse in Pixeln skalieren (Ctrl+Alt+I)</source>
-        <translation>Scale the image to a size in pixels (Ctrl+Alt+I)</translation>
+        <source>Verhältnis</source>
+        <translation>Ratio</translation>
     </message>
     <message>
-        <source>Mit der Bildgrösse: %1 × %2 px</source>
-        <translation>With the image size: %1 × %2 px</translation>
+        <source>Der Rahmen bekommt genau diese Grösse</source>
+        <translation>The frame gets exactly this size</translation>
+    </message>
+    <message>
+        <source>Der Rahmen behält dieses Seitenverhältnis, die Grösse ist frei</source>
+        <translation>The frame keeps this aspect ratio, its size is free</translation>
+    </message>
+    <message>
+        <source>Ausschnitt: %1 × %2 px</source>
+        <translation>Selection: %1 × %2 px</translation>
     </message>
 </context>
 <context>
@@ -1422,14 +1422,6 @@ Click to open in the editor</translation>
     <message>
         <source>Am schärfsten, an harten Kanten mit leichten Säumen</source>
         <translation>Sharpest, with slight fringes at hard edges</translation>
-    </message>
-    <message>
-        <source>Originalgrösse</source>
-        <translation>Original size</translation>
-    </message>
-    <message>
-        <source>Grösse des zugeschnittenen Bildes ohne Skalierung</source>
-        <translation>Size of the cropped image without scaling</translation>
     </message>
     <message>
         <source>Abbrechen</source>

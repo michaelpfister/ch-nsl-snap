@@ -162,13 +162,10 @@ QString ResizeDialog::methodName(Resample::Method method)
     return tr("Bikubisch");
 }
 
-ResizeDialog::ResizeDialog(const QRect &image, const QRect &crop, const ImageResize &current,
-                           Resample::Method method, QWidget *parent)
+ResizeDialog::ResizeDialog(const QRect &image, const QRect &crop, Resample::Method method, QWidget *parent)
     : QDialog(parent)
     , m_image(image)
     , m_crop(crop)
-    , m_current(current)
-    , m_ratioBase(crop.width() * current.scaleX, crop.height() * current.scaleY)
 {
     setWindowTitle(tr("Bildgrösse"));
     auto *layout = new QVBoxLayout(this);
@@ -208,7 +205,7 @@ ResizeDialog::ResizeDialog(const QRect &image, const QRect &crop, const ImageRes
     grid->setColumnStretch(2, 1);
 
     // Width and height with the chain between them.
-    const QSize result = current.resultSize(crop.size());
+    const QSize result = crop.size();
     m_width = sizeField(tr("Breite"), QStringLiteral("ResizeWidth"), this);
     m_height = sizeField(tr("Höhe"), QStringLiteral("ResizeHeight"), this);
     m_width->setValue(result.width());
@@ -257,11 +254,6 @@ ResizeDialog::ResizeDialog(const QRect &image, const QRect &crop, const ImageRes
     layout->addStretch(1);
 
     auto *buttons = new QHBoxLayout;
-    auto *original = new QPushButton(tr("Originalgrösse"), this);
-    original->setProperty("role", QStringLiteral("secondary"));
-    original->setToolTip(tr("Grösse des zugeschnittenen Bildes ohne Skalierung"));
-    original->setAutoDefault(false);
-    buttons->addWidget(original);
     buttons->addStretch(1);
     auto *cancel = new QPushButton(tr("Abbrechen"), this);
     cancel->setProperty("role", QStringLiteral("secondary"));
@@ -280,7 +272,6 @@ ResizeDialog::ResizeDialog(const QRect &image, const QRect &crop, const ImageRes
     connect(m_mode, &QButtonGroup::idClicked, this, &ResizeDialog::onModeChanged);
     connect(m_method, &QComboBox::currentIndexChanged, this, &ResizeDialog::updateState);
     m_anchor->onChanged = [this] { updateState(); };
-    connect(original, &QPushButton::clicked, this, &ResizeDialog::resetToOriginal);
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(apply, &QPushButton::clicked, this, &QDialog::accept);
 
@@ -309,7 +300,7 @@ Resample::Method ResizeDialog::method() const
 
 ImageSize::Plan ResizeDialog::plan() const
 {
-    return ImageSize::plan(m_image, m_crop, m_current, target(), mode(), m_anchor->anchor(), method());
+    return ImageSize::plan(m_image, m_crop, target(), mode(), m_anchor->anchor());
 }
 
 void ResizeDialog::setLinked(bool linked)
@@ -334,9 +325,9 @@ void ResizeDialog::onWidthChanged(int width)
 {
     if (m_updating)
         return;
-    if (m_linked && m_ratioBase.width() > 0) {
+    if (m_linked) {
         m_updating = true;
-        m_height->setValue(std::max(1, int(std::lround(width * m_ratioBase.height() / m_ratioBase.width()))));
+        m_height->setValue(std::max(1, int(std::lround(double(width) * m_crop.height() / m_crop.width()))));
         m_updating = false;
     }
     updateState();
@@ -346,9 +337,9 @@ void ResizeDialog::onHeightChanged(int height)
 {
     if (m_updating)
         return;
-    if (m_linked && m_ratioBase.height() > 0) {
+    if (m_linked) {
         m_updating = true;
-        m_width->setValue(std::max(1, int(std::lround(height * m_ratioBase.width() / m_ratioBase.height()))));
+        m_width->setValue(std::max(1, int(std::lround(double(height) * m_crop.width() / m_crop.height()))));
         m_updating = false;
     }
     updateState();
@@ -359,8 +350,8 @@ void ResizeDialog::onModeChanged()
     // Cutting cannot go beyond the image (no margins, D-004).
     m_updating = true;
     if (mode() == ImageSize::Mode::Cut) {
-        m_width->setMaximum(std::max(1, int(std::lround(m_image.width() * m_current.scaleX))));
-        m_height->setMaximum(std::max(1, int(std::lround(m_image.height() * m_current.scaleY))));
+        m_width->setMaximum(m_image.width());
+        m_height->setMaximum(m_image.height());
     } else {
         m_width->setMaximum(ImageSize::kMaxSide);
         m_height->setMaximum(ImageSize::kMaxSide);
@@ -371,22 +362,10 @@ void ResizeDialog::onModeChanged()
     updateState();
 }
 
-void ResizeDialog::resetToOriginal()
-{
-    m_mode->button(int(ImageSize::Mode::Scale))->setChecked(true);
-    onModeChanged();
-    m_ratioBase = QSizeF(m_crop.size());
-    m_updating = true;
-    m_width->setValue(m_crop.width());
-    m_height->setValue(m_crop.height());
-    m_updating = false;
-    setLinked(true);
-}
-
 void ResizeDialog::updateState()
 {
     const ImageSize::Plan p = plan();
-    const QSize now = m_current.resultSize(m_crop.size());
+    const QSize now = m_crop.size();
     const bool scaling = mode() == ImageSize::Mode::Scale;
     m_method->setEnabled(scaling);
     m_methodLabel->setEnabled(scaling);
@@ -397,9 +376,9 @@ void ResizeDialog::updateState()
     m_anchorLabel->setEnabled(anchorMatters);
 
     QString text = tr("Ergebnis: %1 × %2 px").arg(p.result.width()).arg(p.result.height());
-    if (scaling && p.resize.isScaled()) {
-        // Relative to the captured pixels.
-        const double percent = p.resize.scaleX * 100.0;
+    if (scaling && p.scales()) {
+        // Relative to the current pixels.
+        const double percent = 100.0 * p.result.width() / std::max(1, p.keep.width());
         text += tr(" (%1 %)").arg(QLocale().toString(percent, 'f', percent == std::round(percent) ? 0 : 1));
     }
     if (p.cuts)

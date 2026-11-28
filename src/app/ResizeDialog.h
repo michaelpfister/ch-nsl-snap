@@ -1,6 +1,7 @@
 #pragma once
 
 #include "editor/ImageResize.h"
+#include "imaging/Resample.h"
 
 #include <QDialog>
 
@@ -18,16 +19,15 @@ class AnchorPicker;
 // "Rescale" and "Anchor to Page").
 //
 // The dialog only computes the plan; the caller applies it as one undo
-// step (SetCropCommand and SetImageResizeCommand in a macro).
+// step (ResizeImageCommand to scale, SetCropCommand to cut).
 class ResizeDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    // `image` is the whole image, `crop` the current crop and `current` its
-    // scale; `method` is preselected.
-    ResizeDialog(const QRect &image, const QRect &crop, const ImageResize &current, Resample::Method method,
-                 QWidget *parent = nullptr);
+    // `image` is the whole image, `crop` the current crop (the result);
+    // `method` is preselected.
+    ResizeDialog(const QRect &image, const QRect &crop, Resample::Method method, QWidget *parent = nullptr);
 
     ImageSize::Plan plan() const;
     Resample::Method method() const;
@@ -43,15 +43,11 @@ private:
     void onWidthChanged(int width);
     void onHeightChanged(int height);
     void onModeChanged();
-    void resetToOriginal();
     // Anchor, method and the summary follow the fields.
     void updateState();
 
     QRect m_image;
     QRect m_crop;
-    ImageResize m_current;
-    // The current result with fractions, for the linked aspect ratio.
-    QSizeF m_ratioBase;
     bool m_linked = true;
     bool m_updating = false;
 

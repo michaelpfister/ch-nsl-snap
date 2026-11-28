@@ -4,7 +4,6 @@
 #include "editor/FrameItem.h"
 #include "editor/RectItem.h"
 #include "imaging/Blur.h"
-#include "imaging/Resample.h"
 
 #include <QGraphicsPixmapItem>
 #include <QPainter>
@@ -42,21 +41,38 @@ void EditorScene::setCropRect(const QRect &rect)
         return;
     m_crop = crop;
     setSceneRect(crop);
-    // Hide what lies completely outside; a later crop or undo shows it again.
-    for (QGraphicsItem *item : items()) {
-        if (auto *annotation = dynamic_cast<RectItem *>(item))
-            annotation->setVisible(annotation->mapRectToScene(annotation->rect()).intersects(crop));
-    }
+    updateHiddenAnnotations();
     emit cropChanged();
     emit annotationsChanged(); // the list and the numbers change with it
 }
 
-void EditorScene::setImageResize(const ImageResize &resize)
+void EditorScene::replaceImage(const QImage &image, double scale, const QRect &crop)
 {
-    if (resize == m_resize)
+    if (!m_base)
         return;
-    m_resize = resize;
-    emit imageResizeChanged();
+    m_baseImage = image;
+    m_scale = scale;
+    m_base->setPixmap(QPixmap::fromImage(image));
+    // The dim layer is made from the image.
+    m_blurred.clear();
+    m_dimLayer = QPixmap();
+    m_crop = crop.intersected(image.rect());
+    if (m_crop.isEmpty())
+        m_crop = image.rect();
+    setSceneRect(m_crop);
+    updateHiddenAnnotations();
+    update();
+    emit cropChanged();
+    emit annotationsChanged();
+}
+
+void EditorScene::updateHiddenAnnotations()
+{
+    // Hide what lies completely outside; a later crop or undo shows it again.
+    for (QGraphicsItem *item : items()) {
+        if (auto *annotation = dynamic_cast<RectItem *>(item))
+            annotation->setVisible(annotation->mapRectToScene(annotation->rect()).intersects(m_crop));
+    }
 }
 
 void EditorScene::setDimSettings(const DimSettings &settings)
@@ -97,11 +113,6 @@ void EditorScene::clearAll()
     m_dimItem = nullptr;
     m_baseImage = QImage();
     m_crop = QRect();
-    // A new image starts unscaled; the last method stays for the dialog.
-    if (m_resize.isScaled()) {
-        m_resize.scaleX = m_resize.scaleY = 1.0;
-        emit imageResizeChanged();
-    }
     m_scale = 1.0;
     m_blurred.clear();
     m_dimLayer = QPixmap();
@@ -142,15 +153,8 @@ QImage EditorScene::renderImage()
     painter.end();
     m_exporting = false;
 
-    // Image size (F-13): scaled at the very end, so annotations are drawn
-    // at full resolution and shrink with the image.
-    const QSize size = resultSize();
-    if (size != out.size())
-        out = Resample::scaled(out, size, m_resize.method);
-
     QImage result = out.convertToFormat(QImage::Format_ARGB32);
-    // A HiDPI capture shrunk to half is a capture at scale 1 (D-015).
-    setScaleMetadata(result, m_scale * m_resize.scaleX);
+    setScaleMetadata(result, m_scale);
     return result;
 }
 

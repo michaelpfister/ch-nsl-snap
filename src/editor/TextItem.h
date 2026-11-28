@@ -42,6 +42,7 @@ public:
 
 protected:
     bool isHiddenHandle(Handle) const override { return true; }
+    void imageScaleChanged() override { updateLayout(); }
 
 private:
     // Applies the style to the child and fits the rectangle to the text.

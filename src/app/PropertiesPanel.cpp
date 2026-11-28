@@ -484,13 +484,20 @@ PropertiesPanel::PropertiesPanel(QWidget *parent)
     auto *cropLayout = new QVBoxLayout(m_cropSection);
     cropLayout->setContentsMargins(0, 0, 0, 0);
     cropLayout->setSpacing(8);
-    cropLayout->addWidget(sectionLabel(tr("Grösse"), this));
-    // Width and height can be typed; the frame keeps its top left corner
-    // and is then moved on the canvas (F-12).
+    // Width and height can be typed (F-12): in pixels, the frame gets that
+    // size, keeps its top left corner and is then moved on the canvas; as
+    // a ratio, the frame keeps that aspect ratio while it is drawn, resized
+    // and moved.
+    m_cropUnit = new QButtonGroup(this);
+    segmentedRow(cropLayout, tr("Grösse"), {tr("Pixel"), tr("Verhältnis")}, m_cropUnit);
+    m_cropUnit->button(0)->setObjectName(QStringLiteral("CropPixels"));
+    m_cropUnit->button(0)->setToolTip(tr("Der Rahmen bekommt genau diese Grösse"));
+    m_cropUnit->button(1)->setObjectName(QStringLiteral("CropRatio"));
+    m_cropUnit->button(1)->setToolTip(tr("Der Rahmen behält dieses Seitenverhältnis, die Grösse ist frei"));
+    m_cropUnit->button(0)->setChecked(true);
     const auto cropField = [this](const QString &name) {
         auto *field = new EnterSpinBox(this);
         field->setRange(1, 1);
-        field->setSuffix(QStringLiteral(" px"));
         field->setAccessibleName(name);
         field->setKeyboardTracking(false); // a value per Enter or focus change, not per digit
         return field;
@@ -502,21 +509,33 @@ PropertiesPanel::PropertiesPanel(QWidget *parent)
     auto *cropSizeRow = new QHBoxLayout;
     cropSizeRow->setSpacing(6);
     cropSizeRow->addWidget(m_cropWidth, 1);
-    auto *times = new QLabel(QStringLiteral("×"), this);
-    times->setProperty("role", QStringLiteral("muted"));
-    cropSizeRow->addWidget(times);
+    m_cropTimes = new QLabel(QStringLiteral("×"), this);
+    m_cropTimes->setProperty("role", QStringLiteral("muted"));
+    cropSizeRow->addWidget(m_cropTimes);
     cropSizeRow->addWidget(m_cropHeight, 1);
     cropLayout->addLayout(cropSizeRow);
     m_cropResult = new QLabel(this);
+    m_cropResult->setObjectName(QStringLiteral("CropResult"));
     m_cropResult->setProperty("role", QStringLiteral("hint"));
-    m_cropResult->hide();
     cropLayout->addWidget(m_cropResult);
     const auto emitCropSize = [this] {
-        if (!m_updating)
-            emit cropSizeEdited(QSize(m_cropWidth->value(), m_cropHeight->value()));
+        if (m_updating)
+            return;
+        const QSize size(m_cropWidth->value(), m_cropHeight->value());
+        if (isCropRatio())
+            emit cropAspectChanged(size);
+        else
+            emit cropSizeEdited(size);
     };
     connect(m_cropWidth, &QSpinBox::valueChanged, this, emitCropSize);
     connect(m_cropHeight, &QSpinBox::valueChanged, this, emitCropSize);
+    connect(m_cropUnit, &QButtonGroup::idClicked, this, [this] {
+        // To ratio: the fields' numbers (the frame's size) become the ratio;
+        // to pixels: they show the frame's size again.
+        updateCropFields();
+        emit cropAspectChanged(isCropRatio() ? QSize(m_cropWidth->value(), m_cropHeight->value()) : QSize());
+    });
+    updateCropFields();
     cropLayout->addSpacing(8);
     auto *cropButtons = new QHBoxLayout;
     auto *applyCrop = new QPushButton(tr("Zuschneiden"), this);
@@ -532,11 +551,6 @@ PropertiesPanel::PropertiesPanel(QWidget *parent)
     cropHint->setProperty("role", QStringLiteral("hint"));
     cropHint->setWordWrap(true);
     cropLayout->addWidget(cropHint);
-    cropLayout->addSpacing(8);
-    auto *resize = textButtonFor(tr("Bildgrösse ändern …"), this);
-    resize->setToolTip(tr("Bild auf eine Grösse in Pixeln skalieren (Ctrl+Alt+I)"));
-    connect(resize, &QPushButton::clicked, this, &PropertiesPanel::resizeRequested);
-    cropLayout->addWidget(resize, 0, Qt::AlignLeft);
     connect(applyCrop, &QPushButton::clicked, this, &PropertiesPanel::cropApplyRequested);
     connect(resetCrop, &QPushButton::clicked, this, &PropertiesPanel::cropResetRequested);
     m_cropSection->hide();
@@ -720,25 +734,46 @@ void PropertiesPanel::setMarkerStyle(const MarkerStyle &style)
     m_markerColors->setColor(style.color);
 }
 
-void PropertiesPanel::setCrop(const QSize &size, const QSize &maximum, const QSize &result)
+bool PropertiesPanel::isCropRatio() const
 {
+    return m_cropUnit->checkedId() == 1;
+}
+
+void PropertiesPanel::setCrop(const QSize &size, const QSize &maximum)
+{
+    m_cropSize = size;
+    m_cropMaximum = maximum;
+    updateCropFields();
+}
+
+void PropertiesPanel::updateCropFields()
+{
+    const bool ratio = isCropRatio();
+    const bool hasCrop = !m_cropSize.isEmpty();
     m_updating = true;
     for (QSpinBox *field : {m_cropWidth, m_cropHeight}) {
-        field->setEnabled(!size.isEmpty());
-        if (size.isEmpty())
-            field->clear();
+        field->setEnabled(hasCrop);
+        field->setSuffix(ratio ? QString() : QStringLiteral(" px"));
     }
-    if (!size.isEmpty()) {
-        m_cropWidth->setRange(1, std::max(1, maximum.width()));
-        m_cropHeight->setRange(1, std::max(1, maximum.height()));
-        m_cropWidth->setValue(size.width());
-        m_cropHeight->setValue(size.height());
+    m_cropTimes->setText(ratio ? QStringLiteral(":") : QStringLiteral("×"));
+    if (!hasCrop) {
+        m_cropWidth->clear();
+        m_cropHeight->clear();
+    } else if (ratio) {
+        // The ratio stays as typed while the frame changes; any numbers,
+        // e.g. 16 : 10 or 1280 : 800.
+        m_cropWidth->setRange(1, 99999);
+        m_cropHeight->setRange(1, 99999);
+    } else {
+        m_cropWidth->setRange(1, std::max(1, m_cropMaximum.width()));
+        m_cropHeight->setRange(1, std::max(1, m_cropMaximum.height()));
+        m_cropWidth->setValue(m_cropSize.width());
+        m_cropHeight->setValue(m_cropSize.height());
     }
     m_updating = false;
-    const bool scaled = !size.isEmpty() && !result.isEmpty() && result != size;
-    if (scaled)
-        m_cropResult->setText(tr("Mit der Bildgrösse: %1 × %2 px").arg(result.width()).arg(result.height()));
-    m_cropResult->setVisible(scaled);
+    m_cropResult->setText(hasCrop && ratio ? tr("Ausschnitt: %1 × %2 px").arg(m_cropSize.width()).arg(m_cropSize.height())
+                                           : QString());
+    m_cropResult->setVisible(hasCrop && ratio);
 }
 
 TextStyle PropertiesPanel::textStyle() const
