@@ -107,41 +107,46 @@ std::vector<Contribution> contributions(int sourceSize, int targetSize, const Ke
     return result;
 }
 
-// Adds up the weighted pixels and stores the result, clamped. Colours of
+// A sum of weighted channels back to 0..max, rounded. Colours of
 // premultiplied pixels must not exceed their alpha (the sharp kernels
-// overshoot at hard edges).
-inline QRgb combine(const QRgb *const *pixels, const std::vector<int> &weights)
+// overshoot at hard edges), so colours are clamped to the alpha.
+inline int toChannel(qint64 value, int max)
 {
-    long long a = 0, r = 0, g = 0, b = 0;
-    for (size_t k = 0; k < weights.size(); ++k) {
-        const QRgb p = *pixels[k];
-        const int w = weights[k];
-        a += qAlpha(p) * w;
-        r += qRed(p) * w;
-        g += qGreen(p) * w;
-        b += qBlue(p) * w;
-    }
-    const auto channel = [](long long value, int max) {
-        return int(std::clamp<long long>((value + kOne / 2) >> kShift, 0, max));
-    };
-    const int alpha = channel(a, 255);
-    return qRgba(channel(r, alpha), channel(g, alpha), channel(b, alpha), alpha);
+    return int(std::clamp<qint64>((value + kOne / 2) >> kShift, 0, max));
 }
+
+inline QRgb toPixel(qint64 a, qint64 r, qint64 g, qint64 b)
+{
+    const int alpha = toChannel(a, 255);
+    return qRgba(toChannel(r, alpha), toChannel(g, alpha), toChannel(b, alpha), alpha);
+}
+
+// The loops below use raw pointers instead of indexing the vectors: in
+// debug builds (MSVC checks every index) that is several times faster.
 
 QImage resizeHorizontally(const QImage &source, int width, const Kernel &kernel)
 {
     QImage target(width, source.height(), QImage::Format_ARGB32_Premultiplied);
     const std::vector<Contribution> plan = contributions(source.width(), width, kernel);
-    std::vector<const QRgb *> pixels;
+    const Contribution *contributions = plan.data();
     for (int y = 0; y < source.height(); ++y) {
         const auto *in = reinterpret_cast<const QRgb *>(source.constScanLine(y));
         auto *out = reinterpret_cast<QRgb *>(target.scanLine(y));
         for (int x = 0; x < width; ++x) {
-            const Contribution &c = plan[x];
-            pixels.resize(c.weights.size());
-            for (size_t k = 0; k < c.weights.size(); ++k)
-                pixels[k] = in + c.first + k;
-            out[x] = combine(pixels.data(), c.weights);
+            const Contribution &c = contributions[x];
+            const QRgb *pixel = in + c.first;
+            const int *weight = c.weights.data();
+            const int count = int(c.weights.size());
+            qint64 a = 0, r = 0, g = 0, b = 0;
+            for (int k = 0; k < count; ++k) {
+                const QRgb p = pixel[k];
+                const int w = weight[k];
+                a += qAlpha(p) * w;
+                r += qRed(p) * w;
+                g += qGreen(p) * w;
+                b += qBlue(p) * w;
+            }
+            out[x] = toPixel(a, r, g, b);
         }
     }
     return target;
@@ -149,17 +154,32 @@ QImage resizeHorizontally(const QImage &source, int width, const Kernel &kernel)
 
 QImage resizeVertically(const QImage &source, int height, const Kernel &kernel)
 {
-    QImage target(source.width(), height, QImage::Format_ARGB32_Premultiplied);
+    // Row by row: each source row of an output row is added to running
+    // sums for the whole width, so the memory is read in order.
+    const int width = source.width();
+    QImage target(width, height, QImage::Format_ARGB32_Premultiplied);
     const std::vector<Contribution> plan = contributions(source.height(), height, kernel);
-    std::vector<const QRgb *> pixels;
+    std::vector<qint64> sums(size_t(width) * 4);
+    qint64 *sum = sums.data();
     for (int y = 0; y < height; ++y) {
-        const Contribution &c = plan[y];
+        const Contribution &c = plan[size_t(y)];
+        std::fill(sums.begin(), sums.end(), 0);
+        for (size_t k = 0; k < c.weights.size(); ++k) {
+            const int w = c.weights[k];
+            const auto *in = reinterpret_cast<const QRgb *>(source.constScanLine(c.first + int(k)));
+            for (int x = 0; x < width; ++x) {
+                const QRgb p = in[x];
+                qint64 *s = sum + 4 * x;
+                s[0] += qAlpha(p) * w;
+                s[1] += qRed(p) * w;
+                s[2] += qGreen(p) * w;
+                s[3] += qBlue(p) * w;
+            }
+        }
         auto *out = reinterpret_cast<QRgb *>(target.scanLine(y));
-        pixels.resize(c.weights.size());
-        for (int x = 0; x < source.width(); ++x) {
-            for (size_t k = 0; k < c.weights.size(); ++k)
-                pixels[k] = reinterpret_cast<const QRgb *>(source.constScanLine(c.first + int(k))) + x;
-            out[x] = combine(pixels.data(), c.weights);
+        for (int x = 0; x < width; ++x) {
+            const qint64 *s = sum + 4 * x;
+            out[x] = toPixel(s[0], s[1], s[2], s[3]);
         }
     }
     return target;
