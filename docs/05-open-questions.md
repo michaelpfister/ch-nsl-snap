@@ -2,7 +2,7 @@
 
 | # | Question | Current assumption | Blocks |
 |---|---|---|---|
-| Q-05 | Which GNOME versions does the extension support? | 46 to 51 in `metadata.json` (2026-12-21, for Bluefin). Tested on 46 only; 47 to 51 checked against the porting guides on gjs.guide (`vertical` on `St.BoxLayout` removed in 51, now `orientation`). Each new version is added after reading its porting guide | metadata.json |
+| Q-05 | Which GNOME versions does the extension support? | 46 to 51 in `metadata.json` (2026-12-21, for Bluefin). Tested on 46 only; 47 to 51 checked against the porting guides on gjs.guide and against the GNOME Shell and Mutter 51 sources, since the guides miss changes: `vertical` on `St.BoxLayout` removed in 51 (now `orientation`), `global.display.set_cursor()` removed in 50 (now `set_cursor_type()` on the overlay), `Clutter.get_default_backend()` removed in 51. The first try on Bluefin (GNOME 51) left the overlay on screen without keyboard; the overlay now always closes and releases its grab, even when a call fails. Each new version is added after reading its porting guide | metadata.json |
 | Q-07 | Should menus and tooltips of the picked window be included? | not in the PoC | window capture |
 | Q-12 | OCR for text replacement (F-29): in v1 or later? Tesseract or Windows OCR? | later; v1 is manual | F-29 |
 | Q-13 | Save editable projects (image + annotations) to continue later? | not in v1, but the model allows it (D-012) | file format |
