@@ -44,5 +44,5 @@ macOS (ScreenCaptureKit, macOS 14+) supports everything in the Windows column ex
 ## Known limits on GNOME / Wayland
 
 - Everything window-related depends on the extension. Without it, only the portal paths remain.
-- The JavaScript API of GNOME Shell changes between major versions. The extension declares the versions it was tested with in `metadata.json`.
+- The JavaScript API of GNOME Shell changes between major versions. The extension declares the versions it supports in `metadata.json` (46 to 51, Q-05); GNOME refuses to load it on any other version.
 - Fractional scaling: the window texture has the window's resource scale. Crop coordinates are converted from logical to texture pixels (see the PoC).

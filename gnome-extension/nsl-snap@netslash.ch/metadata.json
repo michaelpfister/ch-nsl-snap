@@ -2,7 +2,7 @@
   "uuid": "nsl-snap@netslash.ch",
   "name": "Snapslash",
   "description": "Capture backend for Snapslash: freezes the screen, then lets you pick a window, a region or a monitor on the frozen picture; optionally after a countdown.",
-  "shell-version": ["46"],
-  "version": 6,
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "version": 7,
   "settings-schema": "org.gnome.shell.extensions.nsl-snap"
 }
