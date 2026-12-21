@@ -2,7 +2,7 @@
 
 | # | Question | Current assumption | Blocks |
 |---|---|---|---|
-| Q-05 | Which GNOME versions does the extension support? | 46 (tested), newer versions as they come | metadata.json |
+| Q-05 | Which GNOME versions does the extension support? | 46 to 51 in `metadata.json` (2026-12-21, for Bluefin). Tested on 46 only; 47 to 51 checked against the porting guides on gjs.guide (`vertical` on `St.BoxLayout` removed in 51, now `orientation`). Each new version is added after reading its porting guide | metadata.json |
 | Q-07 | Should menus and tooltips of the picked window be included? | not in the PoC | window capture |
 | Q-12 | OCR for text replacement (F-29): in v1 or later? Tesseract or Windows OCR? | later; v1 is manual | F-29 |
 | Q-13 | Save editable projects (image + annotations) to continue later? | not in v1, but the model allows it (D-012) | file format |

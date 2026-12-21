@@ -112,7 +112,12 @@ class CountdownDisplay extends St.BoxLayout {
         this._ring = new St.DrawingArea({width: RING, height: RING, y_align: Clutter.ActorAlign.CENTER});
         this._ring.connect('repaint', area => this._paint(area));
         this.add_child(this._ring);
-        const texts = new St.BoxLayout({vertical: true, y_align: Clutter.ActorAlign.CENTER});
+        const texts = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+        // `orientation` exists since GNOME 48; `vertical` was removed in 51.
+        if ('orientation' in texts)
+            texts.orientation = Clutter.Orientation.VERTICAL;
+        else
+            texts.vertical = true;
         this._title = new St.Label({style_class: 'nsl-snap-countdown-title'});
         texts.add_child(this._title);
         texts.add_child(new St.Label({style_class: 'nsl-snap-countdown-hint', text: hints.countdown}));
