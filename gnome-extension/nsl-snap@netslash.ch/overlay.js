@@ -176,6 +176,18 @@ class RegionSelector {
     }
 }
 
+// The crosshair while the overlay is open. GNOME 50 replaced the display's
+// cursor with a cursor per actor: there the overlay, which covers the whole
+// stage, carries it and takes it along when it is destroyed.
+function setCrosshair(overlay, on) {
+    if (overlay.set_cursor_type) {
+        if (on)
+            overlay.set_cursor_type(Clutter.CursorType.CROSSHAIR);
+    } else {
+        global.display.set_cursor(on ? Meta.Cursor.CROSSHAIR : Meta.Cursor.DEFAULT);
+    }
+}
+
 const CaptureOverlay = GObject.registerClass(
 class CaptureOverlay extends St.Widget {
     _init(frozen, mode, how, hints, video, resolve) {
@@ -266,7 +278,7 @@ class CaptureOverlay extends St.Widget {
     open() {
         Main.uiGroup.add_child(this);
         this._grab = Main.pushModal(this);
-        global.display.set_cursor(Meta.Cursor.CROSSHAIR);
+        setCrosshair(this, true);
         const [x, y] = global.get_pointer();
         this._cursor = this._toPhysical(x, y);
         this._setMode(this._mode);
@@ -534,7 +546,11 @@ class CaptureOverlay extends St.Widget {
         else
             this._selector.move(this._cursor);
         this._ignoreMotionAt = [x, y];
-        Clutter.get_default_backend().get_default_seat().warp_pointer(x, y);
+        // Clutter.get_default_backend() is gone in GNOME 51; the actor's
+        // context exists since 47.
+        const backend = Clutter.get_default_backend
+            ? Clutter.get_default_backend() : this.get_context().get_backend();
+        backend.get_default_seat().warp_pointer(x, y);
         this._sync();
     }
 
@@ -582,12 +598,24 @@ class CaptureOverlay extends St.Widget {
         if (this._closed)
             return;
         this._closed = true;
-        if (this._grab) {
-            Main.popModal(this._grab);
-            this._grab = null;
+        // Each step on its own: an overlay that stays on screen, or a grab
+        // that is never released, locks the whole desktop.
+        const steps = [
+            () => {
+                if (this._grab)
+                    Main.popModal(this._grab);
+                this._grab = null;
+            },
+            () => setCrosshair(this, false),
+            () => this.destroy(),
+        ];
+        for (const step of steps) {
+            try {
+                step();
+            } catch (e) {
+                logError(e, 'Snapslash: closing the overlay');
+            }
         }
-        global.display.set_cursor(Meta.Cursor.DEFAULT);
-        this.destroy();
         if (this._resolve) {
             this._resolve(null);
             this._resolve = null;
@@ -612,7 +640,13 @@ export function select(frozen, mode, how = RegionSelect.CLICKS, hints = {}, vide
     let overlay;
     const promise = new Promise(resolve => {
         overlay = new CaptureOverlay(frozen, mode, how, hints, video, resolve);
-        overlay.open();
+        try {
+            overlay.open();
+        } catch (e) {
+            // Never leave a half-open overlay holding the grab.
+            overlay.close();
+            throw e;
+        }
     });
     return {promise, cancel: () => overlay.close()};
 }
