@@ -3,8 +3,10 @@
 
 #include "app/PlatformTheme.h"
 #include "app/FileNames.h"
+#include "app/ImageFile.h"
 
 #include <QFile>
+#include <QImage>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -35,6 +37,63 @@ private slots:
                  QStringLiteral("a_b_c_d.png"));
         QCOMPARE(FileNames::fromPattern(QStringLiteral("../{Titel}"), QStringLiteral("x"), time),
                  QStringLiteral("x.png"));
+    }
+
+    void lettersOfEveryLanguageStay()
+    {
+        const QDateTime time(QDate(2026, 1, 2), QTime(3, 4, 5));
+        const QString pattern = QStringLiteral("{Titel}");
+        QCOMPARE(FileNames::fromPattern(pattern, QStringLiteral("Über Grösse prüfen – Zürich"), time),
+                 QStringLiteral("Über_Grösse_prüfen_Zürich.png"));
+        // The same "ü" written as "u" and separate dots (macOS).
+        QCOMPARE(FileNames::fromPattern(pattern, QStringLiteral("Zu\u0308rich"), time), QStringLiteral("Zürich.png"));
+        // File systems count bytes: at most 255 with extension and number.
+        const QString longName = FileNames::fromPattern(QString(100, QChar(0x6F22)) + pattern,
+                                                        QString(100, QChar(0x5B57)), time);
+        QVERIFY(longName.toUtf8().size() <= 210);
+        QVERIFY(longName.endsWith(QStringLiteral(".png")));
+    }
+
+    void existingFilesAreNotOverwritten()
+    {
+        QTemporaryDir dir;
+        const auto create = [&dir](const QString &name) {
+            QFile file(dir.filePath(name));
+            return file.open(QIODevice::WriteOnly);
+        };
+        const QString name = QStringLiteral("Home.1.png");
+        QCOMPARE(FileNames::freePath(dir.path(), name), dir.filePath(name));
+        QVERIFY(create(name));
+        QCOMPARE(FileNames::freePath(dir.path(), name), dir.filePath(QStringLiteral("Home.1_2.png")));
+        QVERIFY(create(QStringLiteral("Home.1_2.png")));
+        QCOMPARE(FileNames::freePath(dir.path(), name), dir.filePath(QStringLiteral("Home.1_3.png")));
+    }
+
+    void onlyPixelFormatsAreRead()
+    {
+        QTemporaryDir dir;
+        QImage image(40, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        for (const char *format : {"png", "jpg", "webp"}) {
+            // The content counts, not the extension.
+            const QString path = dir.filePath(QStringLiteral("image-%1.dat").arg(QLatin1String(format)));
+            QVERIFY(image.save(path, format));
+            QCOMPARE(ImageFile::read(path).size(), QSize(40, 20));
+            QCOMPARE(ImageFile::read(path, nullptr, QSize(10, 10)).size(), QSize(10, 5));
+        }
+        QString error;
+        const QString bmp = dir.filePath(QStringLiteral("bitmap.png"));
+        QVERIFY(image.save(bmp, "BMP"));
+        QVERIFY(ImageFile::read(bmp, &error).isNull());
+        QVERIFY(error.contains(QStringLiteral("WebP")));
+        // An SVG file that calls itself PNG.
+        QFile svg(dir.filePath(QStringLiteral("drawing.png")));
+        QVERIFY(svg.open(QIODevice::WriteOnly));
+        svg.write("<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'><rect width='30' height='20'/></svg>");
+        svg.close();
+        QVERIFY(ImageFile::read(svg.fileName()).isNull());
+        QVERIFY(ImageFile::read(dir.filePath(QStringLiteral("missing.png")), &error).isNull());
+        QVERIFY(!error.isEmpty());
     }
 
     void emptyGivesAName()

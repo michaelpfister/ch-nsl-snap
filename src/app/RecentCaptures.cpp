@@ -1,5 +1,6 @@
 #include "app/RecentCaptures.h"
 
+#include "app/ImageFile.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
 
@@ -8,7 +9,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
-#include <QImageReader>
 #include <QListWidget>
 #include <QLocale>
 #include <QMenu>
@@ -185,12 +185,8 @@ void RecentCaptures::loadNextThumbnail()
         if (item->data(kLoadedRole).toBool())
             continue;
         // Read at the size of the thumbnail where the format allows it.
-        QImageReader reader(item->data(kPathRole).toString());
-        const qreal ratio = devicePixelRatioF();
-        const QSize full = reader.size();
-        if (full.isValid())
-            reader.setScaledSize(full.scaled(QSize(kThumbWidth, kThumbHeight) * ratio, Qt::KeepAspectRatio));
-        setThumbnail(item, reader.read());
+        const QSize bounds = QSize(kThumbWidth, kThumbHeight) * devicePixelRatioF();
+        setThumbnail(item, ImageFile::read(item->data(kPathRole).toString(), nullptr, bounds));
         return; // one per turn of the event loop
     }
     m_loader->stop();

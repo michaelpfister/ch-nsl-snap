@@ -695,3 +695,14 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 **Rationale:** Annotations are vectors with an image scale, so they can follow the image without losing anything; only the base image's pixels are computed anew. That keeps D-012's promise (everything editable until export) and makes crop and resize steps in the order the user takes them.
 **Rejected:** A scale factor applied at export (the first version, see context). Flattening the annotations into the image (they would no longer be editable). Stretching to a different aspect ratio (distorts text and UI; Q-37).
 **Consequences:** Pixelated areas recompute from the resampled image. Enlarging is allowed but adds no detail; the dialog says so. The undo stack holds the image before each resize (shared, not copied, until changed).
+
+## D-051 Files: never overwrite without a question, open only PNG, JPEG and WebP
+
+**Context:** Code review (2026-12-22). A naming pattern without `{Zeit}`, e.g. `{Titel}`, gave every capture of a window the same name, so a series (F-52), a command-line capture, Ctrl+S or a video replaced the previous file silently. Opening, dropping or pasting an image replaced an unsaved one without the question the recent captures ask. The file dialog's "Alle Dateien" and drag & drop accepted every format Qt can read, SVG and ICNS among them, whose readers have known vulnerabilities in Qt 6.8.3.
+**Decision:**
+- Files saved without a dialog get a number if the name is taken: `Home.png`, `Home_2.png`, … (`FileNames::freePath`). Only the save dialog overwrites, after its own question.
+- An image that comes in from a file or the clipboard asks first when the current one has unsaved changes. A new capture still replaces it, as before.
+- `ImageFile::read` recognises PNG, JPEG and WebP by their first bytes and uses only that format's reader. All other formats are refused with a message.
+- File names keep the letters of every language ("Über", "Zürich"); before, only a-z survived. Names are shortened to 200 bytes in UTF-8.
+**Rejected:** Asking before overwriting on Ctrl+S: it is meant to save without a question. Overwriting the file of the same image on a second Ctrl+S: with the default pattern, which has the time in it, every save already is a new file.
+**Consequences:** BMP, GIF, TIFF and the like, which happened to open before, no longer do; F-06 never promised them.

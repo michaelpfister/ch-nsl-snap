@@ -113,7 +113,9 @@ private:
 
     void openImage();
     void pasteImage();
-    void loadImageFile(const QString &path);
+    // Asks first if the current image has unsaved changes. Returns whether
+    // the file is now in the editor.
+    bool loadImageFile(const QString &path);
     // A click in "Letzte Aufnahmen" (F-52): into the editor, asking first
     // if the image there is neither saved nor copied.
     void openRecentCapture(const QString &path);

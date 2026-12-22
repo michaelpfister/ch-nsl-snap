@@ -16,7 +16,7 @@ Most of the work is in the **editor**, which is platform-independent. Only captu
 | F-03 | **Region capture**: drag a rectangle on the frozen screen | ✓ | ✓ Ext. | M | Open menus, tooltips and hover states are kept, because the freeze happens before the selection. **Done** on GNOME (2026-10-25, D-021) and Windows (2026-10-26). Since 2026-10-26 (D-023): two clicks (or a drag, setting), magnifier and crosshair lines, arrow keys by one physical pixel. |
 | F-04 | **Delayed capture** in seconds, with a countdown shown on screen | ✓ | ✓ Ext. | S | The countdown is drawn by the extension (GNOME) or a topmost window (Windows). When it reaches zero it disappears, the screen is frozen, and the normal selection of F-01 to F-03 follows on the frozen picture (D-011). Esc cancels. **Done** on GNOME and Windows (2026-10-26, D-025): timer in the top bar (remembered); the desktop stays usable during the countdown; Esc or a click on the countdown cancels. Since 2026-11-11 (D-040): the countdown's place (middle or a corner) and whether a click cancels (off: clicks go through it, only Esc) are settings. |
 | F-05 | **Never capture the mouse pointer** in images | ✓ | ✓ | – | Default and only behaviour for images. The extension already does not draw it. Videos (F-50) show the pointer. |
-| F-06 | **Import an existing image**: file dialog or drag & drop onto the editor | ✓ | ✓ | S | PNG, JPEG, WebP. **Done**: Ctrl+O, drag & drop, Ctrl+V. |
+| F-06 | **Import an existing image**: file dialog or drag & drop onto the editor | ✓ | ✓ | S | PNG, JPEG, WebP, told apart by content; other formats are refused (D-051). **Done**: Ctrl+O, drag & drop, Ctrl+V; an image with unsaved changes is replaced only after a question. |
 
 ## Editor basics
 
@@ -65,7 +65,7 @@ Not on the original list, added and confirmed on 2026-10-25 (Q-11).
 | ID | Feature | Windows | GNOME | Status |
 |---|---|---|---|---|
 | F-40 | Copy result to the clipboard | ✓ | ✓ | **Done** (Ctrl+C, "Kopieren"). |
-| F-41 | Save as PNG with a naming scheme and default folder; "save as" | ✓ | ✓ | **Done**: the "Speichern" button and Ctrl+Shift+S open the save dialog with folder and name filled in; Ctrl+S saves directly. Folder and pattern (`{Datum}_{Zeit}_{Titel}`) are settings since 2026-10-26 (D-030). |
+| F-41 | Save as PNG with a naming scheme and default folder; "save as" | ✓ | ✓ | **Done**: the "Speichern" button and Ctrl+Shift+S open the save dialog with folder and name filled in; Ctrl+S saves directly. Folder and pattern (`{Datum}_{Zeit}_{Titel}`) are settings since 2026-10-26 (D-030). Without a dialog an existing file is never overwritten; the new one gets a number (D-051). |
 | F-44 | Arrows (WinSnap has them) | ✓ | ✓ | **Done** (2026-10-26, D-028): tool A, drag from start to tip, Shift for 45°; both ends draggable; colour and line width. |
 | F-45 | Tray icon | ✓ | ◐ needs the AppIndicator extension (installed on Zorin) | **Done** (2026-10-26, D-030): capture, open the editor, settings and quit from the tray menu; closing or Escape keeps the app in the tray (setting). |
 | F-48 | Command line: `--capture-window`, `--capture-region`, `--capture-screen`, `--open`, `--delay <s>` (issue #13) | ✓ | ✓ | **Done** (2026-10-27, D-034): for key bindings of the desktop (hyprland.conf `bind`, GNOME custom shortcuts, Windows shortcuts). Without `--open` the capture goes straight to the save folder and its path is printed; with `--open` it appears in the editor. A running app does the capture itself. |
