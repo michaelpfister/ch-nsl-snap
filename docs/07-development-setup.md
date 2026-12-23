@@ -1,6 +1,6 @@
 # Development setup
 
-How to set up a machine to build Snapslash (D-013: C++20, Qt 6.8 LTS, CMake). Linux (Ubuntu/Zorin and NixOS), Windows and macOS are described.
+How to set up a machine to build Snapslash (D-013: C++20, Qt 6.12 LTS, CMake). Linux (Ubuntu/Zorin and NixOS), Windows and macOS are described.
 
 ## Linux (Zorin OS 18 / Ubuntu 24.04, GNOME 46)
 
@@ -11,24 +11,24 @@ Verified on 2026-10-25 on Zorin OS 18.1.
 The distribution's Qt (6.4) is too old and is not used. The prebuilt Qt below needs a compiler, build tools and a few system headers:
 
 ```bash
-sudo apt install build-essential cmake ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev
+sudo apt install build-essential cmake ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev libva2 libva-drm2
 ```
 
-`libwayland-dev` (with `wayland-scanner`) is for the Wayland backend (D-031). `libpipewire-0.3-dev` is for videos on GNOME (D-039); without it the app builds, but records no videos there. KDE's LayerShellQt is optional: with it, the capture overlay on Hyprland and Sway is a layer surface above all windows, without it a full-screen window. Ubuntu 24.04 only has it for Qt 5, so the Qt 6.8 build here runs without; the Nix package has it.
+`libwayland-dev` (with `wayland-scanner`) is for the Wayland backend (D-031). `libpipewire-0.3-dev` is for videos on GNOME (D-039); without it the app builds, but records no videos there. `libva2` and `libva-drm2` are needed by Qt Multimedia since Qt 6.12, for linking and at start; desktops usually have them. KDE's LayerShellQt is optional: with it, the capture overlay on Hyprland and Sway is a layer surface above all windows, without it a full-screen window. Ubuntu 24.04 only has it for Qt 5, so the Qt 6.12 build here runs without; the Nix package has it.
 
 Without the OpenGL headers CMake reports "Could NOT find OpenGL" and then fails to find `Qt6Gui` and `Qt6Widgets`. `libxcb-cursor0` is needed by Qt's X11 platform plugin (Xwayland fallback).
 
-### 2. Qt 6.8 LTS
+### 2. Qt 6.12 LTS
 
 Qt is installed per user into `~/Qt` with [aqtinstall](https://github.com/miurahr/aqtinstall), without a Qt account and without touching the system:
 
 ```bash
 python3 -m venv ~/Qt/aqt-venv
 ~/Qt/aqt-venv/bin/pip install aqtinstall
-~/Qt/aqt-venv/bin/aqt install-qt linux desktop 6.8.3 linux_gcc_64 -m qtimageformats qtmultimedia -O ~/Qt
+~/Qt/aqt-venv/bin/aqt install-qt linux desktop 6.12.1 linux_gcc_64 -m qtimageformats qtmultimedia -O ~/Qt
 ```
 
-- 6.8.3 is the newest open-source release of 6.8 LTS; later 6.8 patch releases are only available commercially.
+- 6.12.1 is the newest open-source release of 6.12 LTS (2026-12-23). Open-source patch releases of a Qt version end when the next one is out; the project then moves on (D-052).
 - `qtimageformats` adds WebP (used for import, F-06).
 - `qtmultimedia` encodes videos (F-50, D-039), with Qt's own FFmpeg. On Linux that FFmpeg encodes H.264 only with the graphics card (VA-API or NVENC, Q-28). An existing Qt installation gets it with the same command; aqt adds the module.
 - Size: about 1.6 GB.
@@ -36,7 +36,7 @@ python3 -m venv ~/Qt/aqt-venv
 ### 3. Configure and build
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64 -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/gcc_64 -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/snapslash
@@ -46,15 +46,15 @@ ctest --test-dir build --output-on-failure
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on `main`:
 
-- **Build and test:** Ubuntu 24.04, Qt 6.8.3 via aqtinstall (`jurplel/install-qt-action`, cached), Debug build with `-Wall -Wextra` and warnings as errors, then `ctest` with `QT_QPA_PLATFORM=offscreen`.
-- **Windows x64 and ARM64:** `windows-2022` and `windows-11-arm`, Qt 6.8.3 via aqtinstall per architecture (cached), MSVC for the runner's own architecture, Debug build with warnings as errors at MSVC's default level, then `ctest` offscreen. There is no Windows capture backend yet, so this covers the editor and the shared core.
-- **macOS:** `macos-15` (arm64), Qt 6.8.3 for macOS (universal), Debug build with `-Wall -Wextra` (also for the Objective-C++) and warnings as errors, then `ctest` offscreen. The capture needs the screen recording permission and is tried by hand (D-047). `macos.yml` builds the disk image (artifact `macos-universal`).
+- **Build and test:** Ubuntu 24.04, Qt 6.12.1 via aqtinstall (`jurplel/install-qt-action`, cached), Debug build with `-Wall -Wextra` and warnings as errors, then `ctest` with `QT_QPA_PLATFORM=offscreen`.
+- **Windows x64 and ARM64:** `windows-2022` and `windows-11-arm`, Qt 6.12.1 via aqtinstall per architecture (cached), MSVC for the runner's own architecture, Debug build with warnings as errors at MSVC's default level, then `ctest` offscreen. There is no Windows capture backend yet, so this covers the editor and the shared core.
+- **macOS:** `macos-15` (arm64), Qt 6.12.1 for macOS (universal), Debug build with `-Wall -Wextra` (also for the Objective-C++) and warnings as errors, then `ctest` offscreen. The capture needs the screen recording permission and is tried by hand (D-047). `macos.yml` builds the disk image (artifact `macos-universal`).
 - **Extension and tools:** `node --check` on `.mjs` copies of the extension files, `py_compile` of `tools/nsl-snap-pick`, `bash -n` of the scripts.
 
 The same build locally, warnings as errors:
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64 -DCMAKE_BUILD_TYPE=Debug \
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/gcc_64 -DCMAKE_BUILD_TYPE=Debug \
       -DCMAKE_CXX_FLAGS="-Wall -Wextra" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 ```
 
@@ -110,17 +110,17 @@ The texts in the code are German; English is in `translations/snapslash_en.ts` (
 scripts/update-translations.sh
 ```
 
-The new texts appear in the file as `type="unfinished"`: translate them in Qt Linguist (`~/Qt/6.8.3/gcc_64/bin/linguist translations/snapslash_en.ts`) or directly in the file, then commit it with the change. CI fails while the file is out of date or a text is untranslated. To try the English interface: settings, "Allgemein", "Sprache", then restart the app.
+The new texts appear in the file as `type="unfinished"`: translate them in Qt Linguist (`~/Qt/6.12.1/gcc_64/bin/linguist translations/snapslash_en.ts`) or directly in the file, then commit it with the change. CI fails while the file is out of date or a text is untranslated. To try the English interface: settings, "Allgemein", "Sprache", then restart the app.
 
 ### Building the AppImage
 
-The Linux package (D-041) is built by one script; CI runs it on Ubuntu 22.04 for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin` and `librsvg2-bin`:
+The Linux package (D-041) is built by one script; CI runs it on Ubuntu 22.04 for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin`, `librsvg2-bin` and `patchelf`, and CMake 3.30 or later (for KDE's ECM; Ubuntu 24.04 has 3.28, `pip install cmake` in a venv gives a newer one):
 
 ```bash
-QT_DIR=$HOME/Qt/6.8.3/gcc_64 scripts/build-appimage.sh
+QT_DIR=$HOME/Qt/6.12.1/gcc_64 scripts/build-appimage.sh
 ```
 
-- It downloads linuxdeploy, its Qt plugin, appimagetool and the static AppImage runtime, plus the sources of KDE's ECM and LayerShellQt, each with a fixed version and SHA-256 sum, into `build-appimage/`. LayerShellQt is built once against this Qt; delete `build-appimage/deps` to build it again.
+- It downloads linuxdeploy, its Qt plugin, appimagetool and the static AppImage runtime, plus the sources of KDE's ECM and LayerShellQt, each with a fixed version and SHA-256 sum, into `build-appimage/`. LayerShellQt is built once against this Qt; delete `build-appimage/deps` to build it again, always after a change of the Qt version (it uses Qt's private API).
 - The result is `build-appimage/snapslash-<version>-linux-x86_64.AppImage` (`VERSION_SUFFIX=beta.1` for a pre-release). The script checks that it starts and reports its version.
 - libpipewire and libva are not in the AppImage, they come from the system (D-041). An AppImage built on Ubuntu 24.04 needs glibc 2.39; the one from CI runs from glibc 2.35 on.
 - The GNOME extension is inside, under `usr/share/snapslash/gnome-extension`. Started on GNOME, the AppImage offers to install it (D-041); it replaces a link made by `scripts/dev-install.sh`, so for working on the extension run that script again afterwards.
@@ -135,7 +135,7 @@ For using Snapslash rather than working on it, on a Linux without Nix (Ubuntu, Z
 git clone https://github.com/michaelpfister/ch-nsl-snap.git ~/snapslash
 cd ~/snapslash
 git checkout v1.0.0
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64 -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/gcc_64 -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 cmake --install build --prefix ~/.local
 scripts/dev-install.sh
@@ -148,7 +148,7 @@ scripts/dev-install.sh
 
 ## NixOS (Hyprland)
 
-The repository is a Nix flake (`flake.nix`, `nix/package.nix`). It builds with nixpkgs' own Qt (6.8 or later; tested with 6.12 on 2026-10-27), with LayerShellQt, and wraps the binary with the GTK schema paths (D-033):
+The repository is a Nix flake (`flake.nix`, `nix/package.nix`). It builds with nixpkgs' own Qt (6.12 or later; tested with 6.12 on 2026-10-27), with LayerShellQt, and wraps the binary with the GTK schema paths (D-033):
 
 ```bash
 nix run github:michaelpfister/ch-nsl-snap        # or, in a checkout:
@@ -196,20 +196,20 @@ There is no Windows capture backend yet: "Fenster" and "Bereich" say that captur
 
 Install the [Build Tools for Visual Studio 2022](https://visualstudio.microsoft.com/downloads/) (or Visual Studio 2022) with the workload **Desktop development with C++**. On an ARM64 machine also select the individual component **MSVC v143 – VS 2022 C++ ARM64 build tools (latest)**. CMake and Ninja come with it.
 
-### 2. Qt 6.8 LTS
+### 2. Qt 6.12 LTS
 
 With aqtinstall, as on Linux (PowerShell):
 
 ```powershell
 py -m venv C:\Qt\aqt-venv
-C:\Qt\aqt-venv\Scripts\pip install aqtinstall
+C:\Qt\aqt-venv\Scripts\pip install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
 # ARM64:
-C:\Qt\aqt-venv\Scripts\aqt install-qt windows_arm64 desktop 6.8.3 win64_msvc2022_arm64 -m qtimageformats qtmultimedia -O C:\Qt
+C:\Qt\aqt-venv\Scripts\aqt install-qt windows_arm64 desktop 6.12.1 win64_msvc2022_arm64 -m qtimageformats qtmultimedia -O C:\Qt
 # x64:
-C:\Qt\aqt-venv\Scripts\aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -m qtimageformats qtmultimedia -O C:\Qt
+C:\Qt\aqt-venv\Scripts\aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 -m qtimageformats qtmultimedia -O C:\Qt
 ```
 
-Qt ends up in `C:\Qt\6.8.3\msvc2022_arm64` or `C:\Qt\6.8.3\msvc2022_64`.
+Qt ends up in `C:\Qt\6.12.1\msvc2022_arm64` or `C:\Qt\6.12.1\msvc2022_64`.
 
 ### 3. Configure, build, run
 
@@ -217,17 +217,17 @@ Open the **ARM64 Native Tools Command Prompt for VS 2022** (or the x64 one on an
 
 ```bat
 cd C:\repo\vscode\ch-nsl-snap
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=C:\Qt\6.8.3\msvc2022_arm64 -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=C:\Qt\6.12.1\msvc2022_arm64 -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
-set PATH=C:\Qt\6.8.3\msvc2022_arm64\bin;%PATH%
+set PATH=C:\Qt\6.12.1\msvc2022_arm64\bin;%PATH%
 ctest --test-dir build --output-on-failure
 build\snapslash.exe
 ```
 
-The `PATH` line lets the app and the tests find the Qt DLLs. The tests draw offscreen; on Windows that platform looks for fonts in Qt's own `lib\fonts` folder, which Qt does not ship, so `ctest` points `QT_QPA_FONTDIR` to `C:\Windows\Fonts` (`tests/CMakeLists.txt`). Set it yourself when starting a test program directly. Alternatively `windeployqt build\snapslash.exe` copies them next to the executable, so it also starts with a double click. The Qt DLLs in `build` then look for plugins there and find only `platforms\qwindows`, so the offscreen tests stop with a "no Qt platform plugin" dialog; set `QT_PLUGIN_PATH=C:\Qt\6.8.3\msvc2022_arm64\plugins` before `ctest`.
+The `PATH` line lets the app and the tests find the Qt DLLs. The tests draw offscreen; on Windows that platform looks for fonts in Qt's own `lib\fonts` folder, which Qt does not ship, so `ctest` points `QT_QPA_FONTDIR` to `C:\Windows\Fonts` (`tests/CMakeLists.txt`). Set it yourself when starting a test program directly. Alternatively `windeployqt build\snapslash.exe` copies them next to the executable, so it also starts with a double click. The Qt DLLs in `build` then look for plugins there and find only `platforms\qwindows`, so the offscreen tests stop with a "no Qt platform plugin" dialog; set `QT_PLUGIN_PATH=C:\Qt\6.12.1\msvc2022_arm64\plugins` before `ctest`.
 
 
-## macOS (14 or later)
+## macOS (14.4 or later)
 
 Window, region and screen capture and videos work with ScreenCaptureKit (D-047, D-049), global hotkeys with Carbon (D-048).
 
@@ -235,22 +235,22 @@ Window, region and screen capture and videos work with ScreenCaptureKit (D-047, 
 
 Xcode's command line tools (`xcode-select --install`), and CMake and Ninja, for example with Homebrew: `brew install cmake ninja`.
 
-### 2. Qt 6.8 LTS
+### 2. Qt 6.12 LTS
 
 With aqtinstall, as on Linux:
 
 ```bash
 python3 -m venv ~/Qt/aqt-venv
 ~/Qt/aqt-venv/bin/pip install aqtinstall
-~/Qt/aqt-venv/bin/aqt install-qt mac desktop 6.8.3 clang_64 -m qtimageformats qtmultimedia -O ~/Qt
+~/Qt/aqt-venv/bin/aqt install-qt mac desktop 6.12.1 clang_64 -m qtimageformats qtmultimedia -O ~/Qt
 ```
 
-Qt ends up in `~/Qt/6.8.3/macos`; its libraries are universal (arm64 and x86_64).
+Qt ends up in `~/Qt/6.12.1/macos`; its libraries are universal (arm64 and x86_64).
 
 ### 3. Configure, build, run
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/macos -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/macos -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
 open build/Snapslash.app
@@ -263,7 +263,7 @@ The program is the bundle `build/Snapslash.app`; the command line (F-48) is `bui
 ### Building the disk image
 
 ```bash
-QT_DIR=$HOME/Qt/6.8.3/macos scripts/build-macos-app.sh
+QT_DIR=$HOME/Qt/6.12.1/macos scripts/build-macos-app.sh
 ```
 
 - The result is `build-macos/snapslash-<version>-macos.dmg` with a universal `Snapslash.app` (`ARCHITECTURES=arm64` for a faster build of one architecture, `VERSION_SUFFIX=beta.1` for a pre-release).

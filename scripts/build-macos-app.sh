@@ -6,7 +6,7 @@
 # Usage: scripts/build-macos-app.sh [output.dmg]
 #
 # Environment:
-#   QT_DIR          Qt 6.8.3 for macOS (default: ~/Qt/6.8.3/macos)
+#   QT_DIR          Qt 6.12.1 for macOS (default: ~/Qt/6.12.1/macos)
 #   VERSION_SUFFIX  pre-release part of the version, e.g. beta.1 (default: none)
 #   ARCHITECTURES   CPU architectures of the program (default: arm64;x86_64,
 #                   one universal program for Apple silicon and Intel Macs)
@@ -17,7 +17,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-QT_DIR=${QT_DIR:-$HOME/Qt/6.8.3/macos}
+QT_DIR=${QT_DIR:-$HOME/Qt/6.12.1/macos}
 VERSION_SUFFIX=${VERSION_SUFFIX:-}
 ARCHITECTURES=${ARCHITECTURES:-arm64;x86_64}
 WORK=$(mkdir -p "${WORK:-$repo/build-macos}" && cd "${WORK:-$repo/build-macos}" && pwd)

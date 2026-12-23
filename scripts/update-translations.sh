@@ -10,8 +10,8 @@ lupdate="${LUPDATE:-}"
 if [ -z "$lupdate" ]; then
     lupdate="$(command -v lupdate || true)"
 fi
-if [ -z "$lupdate" ] && [ -x "$HOME/Qt/6.8.3/gcc_64/bin/lupdate" ]; then
-    lupdate="$HOME/Qt/6.8.3/gcc_64/bin/lupdate"
+if [ -z "$lupdate" ] && [ -x "$HOME/Qt/6.12.1/gcc_64/bin/lupdate" ]; then
+    lupdate="$HOME/Qt/6.12.1/gcc_64/bin/lupdate"
 fi
 if [ -z "$lupdate" ]; then
     echo "lupdate not found; set LUPDATE=/path/to/lupdate" >&2

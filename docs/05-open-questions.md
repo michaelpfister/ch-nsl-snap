@@ -21,14 +21,15 @@
 | Q-33 | Does the static AppImage runtime start on Ubuntu 24.04, Zorin 18 and Fedora without extra packages (no libfuse2), and does Ubuntu's AppArmor rule on user namespaces get in the way? | yes: it starts with `/dev/fuse` and without libfuse2, and unpacks itself where FUSE is missing (`--appimage-extract-and-run`; build container, 2026-11-12); still to check on the real systems | D-041, step 4 |
 | Q-36 | Sign and notarise the macOS app with an Apple Developer ID (about 99 USD per year)? Needed for the screen recording permission to survive updates (D-002) and to open a download without the detour through the privacy settings | not yet: ad-hoc signature until the capture backend works (D-046) | macOS releases |
 | Q-37 | Image size (F-13) with a different aspect ratio: also offer stretching to the size, besides filling and cutting at the anchor? | no: stretching distorts text and UI; ask again if a project needs it | D-050 |
-| Q-35 | Linux on ARM64 (AppImage for aarch64)? | later, when someone needs it; Qt 6.8 offers linux_gcc_arm64 | D-041 |
+| Q-38 | Qt 6.12 is the last version for Windows 10. Drop Windows 10 with the next Qt version, or stay on 6.12 without further open-source fixes? | drop it; decide when the next Qt version is out | Windows, D-052 |
+| Q-35 | Linux on ARM64 (AppImage for aarch64)? | later, when someone needs it; Qt 6.12 offers linux_gcc_arm64 | D-041 |
 
 ## Resolved
 
 | # | Question | Resolution | Recorded in |
 |---|---|---|---|
 | Q-16 | Default global hotkeys on macOS (no Print key; Cmd + Shift + 3/4/5 belong to the system)? | Cmd + Shift + 6 (last mode), 7 (screen), 8 (active window), 9 (region), changeable in the settings (2026-11-13) | D-048 |
-| Q-34 | Can LayerShellQt be built against Qt 6.8.3 and shipped in the AppImage, so overlay and indicator are layer surfaces on Hyprland and Sway? | yes: `scripts/build-appimage.sh` builds LayerShellQt 6.3.5 with ECM 6.10; in a headless Sway the AppImage's overlay is a layer surface, not a window (2026-11-12) | D-041 |
+| Q-34 | Can LayerShellQt be built against Qt 6.8.3 and shipped in the AppImage, so overlay and indicator are layer surfaces on Hyprland and Sway? | yes: `scripts/build-appimage.sh` builds LayerShellQt 6.3.5 with ECM 6.10; in a headless Sway the AppImage's overlay is a layer surface, not a window (2026-11-12). Since D-052 LayerShellQt 6.8.4 with ECM 6.33 against Qt 6.12.1 | D-041 |
 | Q-27 | GNOME video: may the extension open a Mutter screen cast (`org.gnome.Mutter.ScreenCast`, `RecordWindow` / `RecordMonitor`) and hand the PipeWire stream to the app? Can the top bar indicator be kept out of monitor recordings? | Mutter's screen cast is open to every session client: the extension picks and hands out the window's id, the app records it itself (spike in a headless GNOME Shell 46, 2026-11-11). GNOME's own sharing indicator stays in monitor recordings | D-039 |
 | Q-06 | Distribute the extension via extensions.gnome.org, or only together with the app? | together with the app: the AppImage carries it and installs it after the user agreed (2026-11-12) | D-041 |
 | Q-26 | Ship the GNOME extension with the releases, so a downgrade on GNOME takes the matching extension along? | yes: inside the AppImage; an update or downgrade replaces it with the app's version (2026-11-12) | D-041 |
@@ -38,7 +39,7 @@
 | Q-15 | Windows 11 opens the Snipping Tool on Print. Ask users to switch that off, or use a low-level keyboard hook? | `RegisterHotKey`, no hook; a note once at start and in the settings, with a button to the Windows setting (2026-10-27) | D-035 |
 | Q-21 | Do window capture and the layer-shell overlay work on a real Hyprland? | Yes: a user on NixOS with Hyprland reported "everything works now, even screen capture", saving included (2026-10-27, issue #11) | D-031 |
 | Q-18 | How does the user change the order of numbered frames? | Drag entries in the object list (2026-10-25) | 04-features.md F-24 |
-| Q-01 | Technology of the app? | Qt 6.8 LTS with C++20 and Widgets; macOS added as third platform | D-013, D-002 |
+| Q-01 | Technology of the app? | Qt 6 LTS (6.12 since D-052) with C++20 and Widgets; macOS added as third platform | D-013, D-002 |
 | Q-04 | Feature scope? | Defined 2026-10-25: F-01–F-29 | 04-features.md |
 | Q-11 | Which basics beyond the original list? | Clipboard, save with naming scheme, arrows, tray icon (F-40, F-41, F-44, F-45), shortcuts after WinSnap (F-42, F-46, F-47); no shadows | 04-features.md, D-004 |
 | Q-08 | Does a hotkey for "capture without picking" count as user interaction? | Yes, if the extension owns the hotkey; D-Bus callers always get the overlay (hotkeys re-added 2026-10-25) | D-011 |

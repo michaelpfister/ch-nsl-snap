@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   app:
-    name: Build and test (Linux, Qt 6.8.3)
+    name: Build and test (Linux, Qt 6.12.1)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -24,14 +24,14 @@ jobs:
       - name: Install system packages
         run: >
           scripts/ci-apt-install.sh
-          ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev
+          ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev libva2 libva-drm2
 
-      # Qt 6.8.3 via aqtinstall, as on the development machines (D-013);
+      # Qt 6.12.1 via aqtinstall, as on the development machines (D-013);
       # never the distribution's Qt 6.4.
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: 6.8.3
+          version: 6.12.1
           host: linux
           target: desktop
           arch: linux_gcc_64
@@ -76,7 +76,7 @@ jobs:
   # No capture backend on Windows yet; this checks that the editor builds
   # and its tests pass with MSVC on both Windows architectures.
   windows:
-    name: Build and test (Windows ${{ matrix.arch }}, Qt 6.8.3)
+    name: Build and test (Windows ${{ matrix.arch }}, Qt 6.12.1)
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -93,7 +93,7 @@ jobs:
             aqt-arch: win64_msvc2022_arm64
             qt-dir: msvc2022_arm64
     env:
-      QT_DIR: C:\Qt\6.8.3\${{ matrix.qt-dir }}
+      QT_DIR: C:\Qt\6.12.1\${{ matrix.qt-dir }}
     defaults:
       run:
         shell: pwsh
@@ -110,14 +110,16 @@ jobs:
         id: qt-cache
         uses: actions/cache@v4
         with:
-          path: C:\Qt\6.8.3\${{ matrix.qt-dir }}
-          key: qt-6.8.3-${{ matrix.aqt-arch }}-v2 # v2: with qtmultimedia
+          path: C:\Qt\6.12.1\${{ matrix.qt-dir }}
+          key: qt-6.12.1-${{ matrix.aqt-arch }}-v2 # v2: with qtmultimedia
 
       - name: Install Qt
         if: steps.qt-cache.outputs.cache-hit != 'true'
         run: |
-          python -m pip install aqtinstall
-          python -m aqt install-qt ${{ matrix.aqt-host }} desktop 6.8.3 ${{ matrix.aqt-arch }} -m qtimageformats qtmultimedia -O C:\Qt
+          # Not 3.3.0, the newest release: it does not find Qt 6.11 and later
+          # for Windows x64. This commit does; back to a release once there is one.
+          python -m pip install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
+          python -m aqt install-qt ${{ matrix.aqt-host }} desktop 6.12.1 ${{ matrix.aqt-arch }} -m qtimageformats qtmultimedia -O C:\Qt
 
       # The MSVC compiler for the runner's own architecture.
       - uses: ilammy/msvc-dev-cmd@v1
@@ -166,7 +168,7 @@ jobs:
   # capture backend (D-047), and runs the tests. The capture itself needs
   # the screen recording permission and is tried by hand on a Mac.
   macos:
-    name: Build and test (macOS arm64, Qt 6.8.3)
+    name: Build and test (macOS arm64, Qt 6.12.1)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -177,7 +179,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: 6.8.3
+          version: 6.12.1
           host: mac
           target: desktop
           arch: clang_64

@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-# macOS 14 or later (D-002: ScreenCaptureKit's SCScreenshotManager). Must be
-# set before project(), which reads it.
+# macOS 14.4 or later: the oldest that Qt 6.12 runs on (D-052). Must be set
+# before project(), which reads it.
 if(APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Oldest macOS the app runs on")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Oldest macOS the app runs on")
 endif()
 
 project(Snapslash VERSION 1.1.0 LANGUAGES CXX)
@@ -12,20 +12,26 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # `cmake --install`: the installed program keeps the path to the Qt it was
-# built with (e.g. ~/Qt/6.8.3/gcc_64/lib). CMake would otherwise remove it,
+# built with (e.g. ~/Qt/6.12.1/gcc_64/lib). CMake would otherwise remove it,
 # and the program would not start, or pick up the distribution's older Qt.
 if(NOT DEFINED CMAKE_INSTALL_RPATH_USE_LINK_PATH)
     set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
 endif()
 
-# Qt 6.8 LTS, installed separately (docs/07-development-setup.md).
+# Qt 6.12 LTS, installed separately (docs/07-development-setup.md).
 # Network: QLocalSocket for the single instance and Hyprland's socket.
 # Multimedia: encoding videos (F-50, D-039).
 set(NSL_QT_COMPONENTS Widgets Svg Network Multimedia)
 if(LINUX)
     list(APPEND NSL_QT_COMPONENTS DBus)
 endif()
-find_package(Qt6 6.8 REQUIRED COMPONENTS ${NSL_QT_COMPONENTS} Test LinguistTools)
+if(WIN32)
+    # Qt's private headers, a component of their own since Qt 6.10. Qt warns
+    # that they fit only the exact Qt version; the app is built for one.
+    list(APPEND NSL_QT_COMPONENTS GuiPrivate)
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+endif()
+find_package(Qt6 6.12 REQUIRED COMPONENTS ${NSL_QT_COMPONENTS} Test LinguistTools)
 qt_standard_project_setup()
 
 # Everything except main() lives in a library, so the tests can link it.
