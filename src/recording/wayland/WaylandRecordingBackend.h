@@ -26,6 +26,7 @@ public:
     void requestFrame() override;
     void stopStream() override;
     QScreen *indicatorScreen() const override;
+    QList<QScreen *> recordedScreens() const override;
 
 private:
     void onPicked(const WaylandBackend::VideoPick &pick);

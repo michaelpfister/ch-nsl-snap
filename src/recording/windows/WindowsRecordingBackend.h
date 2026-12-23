@@ -30,6 +30,7 @@ public:
     void startStream() override;
     void requestFrame() override;
     void stopStream() override;
+    QList<QScreen *> recordedScreens() const override { return m_pick.screens; }
 
     // For the tests: pick() answers with this instead of showing the overlay.
     void setPresetPick(const WindowsBackend::VideoPick &pick) { m_preset = pick; }

@@ -50,6 +50,13 @@ QString countdownTitle()
     return QCoreApplication::translate("CaptureHints", "Gleich wird aufgenommen");
 }
 
+QString stopOnOtherScreen(bool several)
+{
+    if (several)
+        return QCoreApplication::translate("CaptureHints", "Stoppen: oben rechts auf einem anderen Monitor");
+    return QCoreApplication::translate("CaptureHints", "Stoppen: oben rechts auf dem anderen Monitor");
+}
+
 QString videoWindow()
 {
     return QCoreApplication::translate("CaptureHints", "Video: Fenster anklicken · S: Bildschirm · Esc: Abbrechen");

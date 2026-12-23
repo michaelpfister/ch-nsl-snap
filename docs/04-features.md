@@ -86,7 +86,7 @@ Added on 2026-11-11 after issue #17, for short tutorial videos (D-039).
 
 1. The user starts "Video" (top bar, tray menu, `--record-window` / `--record-screen`, F-48).
 2. The screen is frozen and the user picks a window or a monitor in the usual overlay (D-011, F-47). There is no free region: the issue asked for window and screen only.
-3. A countdown of 3 s (or the timer setting, if longer) runs, then the live recording starts.
+3. A countdown of 3 s (or the timer setting, if longer) runs, for a monitor recording on the recorded monitor, then the live recording starts. If the stop button will be on another monitor, the countdown says so (D-039).
 4. While it runs, a recording indicator with the elapsed time and a stop button is visible. It is not part of the video. Stop: the indicator, the tray menu, the same global hotkey or command again, or the limit of 10 minutes.
 5. The trim window opens (F-51); "Speichern" writes the MP4 with the naming pattern of F-41 into the save folder, "Verwerfen" deletes it.
 

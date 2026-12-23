@@ -34,6 +34,7 @@ constexpr int kPad = 10;
 constexpr int kRing = 56;
 constexpr int kGap = 12;
 constexpr int kHeight = kRing + 2 * kPad;
+constexpr int kNoteHeight = 20; // one more line of text
 
 // Blue, and over the last half of the time slowly red.
 QColor ringColor(qreal rest)
@@ -91,9 +92,18 @@ void Countdown::fitToText()
     title.setWeight(QFont::DemiBold);
     QFont hint = font();
     hint.setPixelSize(12);
-    const int text = std::max(QFontMetrics(title).horizontalAdvance(CaptureHints::countdownTitle()),
-                              QFontMetrics(hint).horizontalAdvance(CaptureHints::countdown(m_options.clickCancels)));
-    setFixedSize(kPad + kRing + kGap + text + 2 * kPad, kHeight);
+    const QFontMetrics hintMetrics(hint);
+    const int text = std::max({QFontMetrics(title).horizontalAdvance(CaptureHints::countdownTitle()),
+                               hintMetrics.horizontalAdvance(CaptureHints::countdown(m_options.clickCancels)),
+                               hintMetrics.horizontalAdvance(m_note)});
+    setFixedSize(kPad + kRing + kGap + text + 2 * kPad, kHeight + (m_note.isEmpty() ? 0 : kNoteHeight));
+}
+
+void Countdown::setNote(const QString &note)
+{
+    m_note = note;
+    if (!m_shown)
+        fitToText();
 }
 
 void Countdown::setOptions(const CountdownOptions &options)
@@ -119,14 +129,16 @@ void Countdown::setOptions(const CountdownOptions &options)
     }
 }
 
-void Countdown::start(int seconds)
+void Countdown::start(int seconds, QScreen *screen)
 {
     m_left = seconds;
     m_total = std::max(1, seconds);
     m_running = true;
     // Empty, wound up first (D-043): the mark turns back while the ring fills.
     m_mark->setPose(LogoMark::timer(0));
-    if (QScreen *screen = QGuiApplication::primaryScreen()) {
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if (screen) {
         move(CountdownOptions::place(m_options.position, screen->geometry(), screen->availableGeometry(), size()));
 #ifdef NSL_HAVE_WAYLAND_BACKEND
         // Wayland ignores the position: a layer surface in the middle or
@@ -224,7 +236,8 @@ void Countdown::paintEvent(QPaintEvent *)
     // The ring: a grey track, and the rest of the time from the top,
     // clockwise; it empties counterclockwise, as the mark turns.
     const LogoPose &pose = m_mark->pose();
-    const QRectF ring(kPad + 2.5, kPad + 2.5, kRing - 5, kRing - 5);
+    const qreal ringTop = (height() - kRing) / 2.0; // in the middle, also with a note
+    const QRectF ring(kPad + 2.5, ringTop + 2.5, kRing - 5, kRing - 5);
     painter.setBrush(Qt::NoBrush);
     painter.setPen(QPen(QColor(0x3A, 0x3F, 0x46), 4));
     painter.drawEllipse(ring);
@@ -234,7 +247,7 @@ void Countdown::paintEvent(QPaintEvent *)
         painter.drawArc(ring, 90 * 16, -qRound(pose.ring * 360 * 16));
     }
     const qreal mark = 28;
-    LogoMark::paint(painter, QRectF(kPad + (kRing - mark) / 2, kPad + (kRing - mark) / 2, mark, mark), pose,
+    LogoMark::paint(painter, QRectF(kPad + (kRing - mark) / 2, ringTop + (kRing - mark) / 2, mark, mark), pose,
                     QColor(0xE9, 0xEC, 0xEF), 5);
 
     const int textLeft = kPad + kRing + kGap;
@@ -251,6 +264,10 @@ void Countdown::paintEvent(QPaintEvent *)
     painter.setPen(QColor(0xA2, 0xA9, 0xB3));
     painter.drawText(QRect(textLeft, kPad + 30, width() - textLeft, 18), Qt::AlignLeft | Qt::AlignVCenter,
                      CaptureHints::countdown(m_options.clickCancels));
+    if (!m_note.isEmpty()) {
+        painter.setPen(QColor(0xE9, 0xEC, 0xEF));
+        painter.drawText(QRect(textLeft, kPad + 50, width() - textLeft, 18), Qt::AlignLeft | Qt::AlignVCenter, m_note);
+    }
 }
 
 void Countdown::mousePressEvent(QMouseEvent *event)

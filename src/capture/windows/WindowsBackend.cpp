@@ -262,8 +262,10 @@ void WindowsBackend::deliverVideoScreens(const QRect &native)
     // One monitor, or all of them (Enter): those inside the rectangle.
     VideoPick pick;
     for (const CaptureOverlay::Screen &screen : std::as_const(m_screens)) {
-        if (native.contains(screen.native))
+        if (native.contains(screen.native)) {
             pick.monitors << screen.native;
+            pick.screens << screen.screen;
+        }
     }
     pick.size = native.size();
     finish();

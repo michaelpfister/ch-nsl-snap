@@ -45,6 +45,7 @@ public:
         QList<QRect> monitors;    // monitors, in physical desktop pixels
         QString title;
         QSize size;               // physical pixels of the window's frame or the monitors
+        QList<QScreen *> screens; // the monitors as Qt knows them
     };
 
     // The same freeze and overlay as for an image, in video mode (no

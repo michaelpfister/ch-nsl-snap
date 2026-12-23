@@ -19,6 +19,9 @@ QString countdown(bool clickCancels = true);
 // The countdown's title. Without the seconds: the egg timer shows the time,
 // and its animation runs to its end (D-043).
 QString countdownTitle();
+// Under the countdown of a video whose stop button appears on a monitor that
+// is not recorded; `several`: more than one other monitor (D-039).
+QString stopOnOtherScreen(bool several);
 // Picking for a video (F-50): no region.
 QString videoWindow();
 QString videoScreens();

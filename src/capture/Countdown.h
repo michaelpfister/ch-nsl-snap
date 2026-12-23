@@ -3,6 +3,7 @@
 #include "capture/CountdownOptions.h"
 
 class LogoAnimator;
+class QScreen;
 
 #include <QTimer>
 #include <QWidget>
@@ -11,7 +12,8 @@ class LogoAnimator;
 // overlay itself (Windows, Wayland without GNOME; later macOS). It looks
 // like the extension's (countdown.js): a ring with the app's mark that
 // runs down like an egg timer, the seconds and a hint (D-043). A small
-// top-most display on the primary monitor (in the middle or a corner, as
+// top-most display on the primary monitor, or for a video on the recorded
+// one (in the middle or a corner, as
 // set) that never takes the focus, so the user can keep working (open a
 // menu, hover) until it runs out. Escape cancels, and a click on it unless
 // switched off; then clicks go through it. On Windows Escape is a global
@@ -29,10 +31,15 @@ public:
     // Before start(): position and click (from the settings).
     void setOptions(const CountdownOptions &options);
     const CountdownOptions &options() const { return m_options; }
+    // Before start(): a third line under the hint, e.g. where a recording is
+    // stopped; empty: none.
+    void setNote(const QString &note);
+    const QString &note() const { return m_note; }
     // Whether Escape reaches the countdown while another app has the focus.
     static bool hasGlobalEscape();
 
-    void start(int seconds);
+    // On `screen`; nullptr: the primary monitor.
+    void start(int seconds, QScreen *screen = nullptr);
     void cancel();
     int secondsLeft() const { return m_left; }
 
@@ -57,6 +64,7 @@ private:
     void fitToText();
 
     CountdownOptions m_options;
+    QString m_note;
     QTimer m_tick;
     // Wound up, then a turn each second, the last one to its end, the snap.
     enum class Phase { WindUp, Ticking, LastTurn, Snap };

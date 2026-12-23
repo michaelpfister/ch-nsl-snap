@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QImage>
+#include <QList>
 #include <QObject>
 #include <QScreen>
 #include <QSize>
@@ -45,6 +46,12 @@ public:
     // video if it can (Q-31): a monitor that is not recorded, or else the
     // one that is. nullptr: the primary monitor.
     virtual QScreen *indicatorScreen() const { return nullptr; }
+
+    // After picked(): the monitors of a monitor recording, for the place of
+    // the countdown and its note about the stop button. Empty: a window is
+    // recorded, or the app does not know the monitor or cannot place its
+    // windows there.
+    virtual QList<QScreen *> recordedScreens() const { return {}; }
 
 signals:
     // The user picked; `size` is the picked window or monitor in physical
