@@ -15,7 +15,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 
 ## D-002 Target platforms: Windows, macOS, GNOME and Hyprland on Wayland
 
-**Decision:** Windows 10/11, macOS 14 or later, GNOME (46 and later) on Wayland and, since 2026-10-27, **Hyprland** on Wayland (D-031) are first-class. Other wlroots-based Wayland desktops (Sway, river, Wayfire, ...) get region and screen capture through wlr-screencopy (D-031), all others the portal (D-032). X11 is not a goal.
+**Decision:** Windows 10/11, macOS 14.4 or later (14.0 until D-052), GNOME (46 and later) on Wayland and, since 2026-10-27, **Hyprland** on Wayland (D-031) are first-class. Other wlroots-based Wayland desktops (Sway, river, Wayfire, ...) get region and screen capture through wlr-screencopy (D-031), all others the portal (D-032). X11 is not a goal.
 **Rationale:** Windows and GNOME are in daily use. macOS was added on 2026-10-25 so that screenshots look the same on all platforms the team uses. Hyprland was added on 2026-10-27 because a team member uses it on NixOS (issue #11); it offers window capture to normal apps, so it gets the full feature set without an extension. KDE would allow more (KWin ScreenShot2), but nobody uses it here.
 **Consequences (macOS):**
 - Capture via ScreenCaptureKit: windows can be listed and captured individually, also when covered, without system shadow and with transparent corners. No extension needed. macOS 14 is required for `SCScreenshotManager`.
@@ -119,7 +119,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 ## D-013 Qt 6 with C++ for the app
 
 **Context:** Three platforms (D-002) with native capture APIs (Win32/WinRT, ScreenCaptureKit, D-Bus) and an object-based editor (D-012). The team knows web technology (TypeScript, React), not C++.
-**Decision:** The app is written in **C++20 with Qt 6 Widgets**, built with CMake. The editor uses `QGraphicsScene`/`QGraphicsView`. Platform backends: C++/WinRT and DWM on Windows, Objective-C++ (`.mm`) with ScreenCaptureKit on macOS, QtDBus to the extension on GNOME. All platforms use the same Qt LTS version (6.8).
+**Decision:** The app is written in **C++20 with Qt 6 Widgets**, built with CMake. The editor uses `QGraphicsScene`/`QGraphicsView`. Platform backends: C++/WinRT and DWM on Windows, Objective-C++ (`.mm`) with ScreenCaptureKit on macOS, QtDBus to the extension on GNOME. All platforms use the same Qt LTS version (6.12 since D-052, before that 6.8).
 **Rationale:**
 - One renderer on all platforms, so exported images are identical everywhere.
 - `QGraphicsScene` provides selectable, movable, resizable items, hit testing and effects out of the box, which D-012 needs.
@@ -131,7 +131,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 - PySide6 (Python): packaging and notarising Python bundles on three platforms is cumbersome, and the native capture APIs are only reachable via bridges.
 - Transpiling TypeScript to C++: no usable tool exists.
 **Consequences:**
-- Qt 6.4 from the Ubuntu/Zorin packages is too old; Qt 6.8 LTS is installed separately (Qt online installer or `aqtinstall`) on every platform.
+- Qt 6.4 from the Ubuntu/Zorin packages is too old; Qt 6.12 LTS is installed separately (Qt online installer or `aqtinstall`) on every platform.
 - Qt is used under the LGPL v3, linked dynamically.
 - Code must stay readable for C++ newcomers: modern C++, Qt idioms, no template tricks, comments where Qt or platform APIs are not obvious.
 
@@ -548,7 +548,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 
 **Context:** On Linux without Nix, Snapslash is so far built from source with Qt from aqtinstall, `cmake --install` and `scripts/dev-install.sh` (docs/07-development-setup.md): a dozen shell commands, and every update the same again. The goal (2026-11-12): distributed without any store, with the full function on GNOME and Hyprland, installed and updated without typing commands into a shell. "Full function" means: the GNOME extension installed and enabled, Mutter's screen cast and PipeWire for videos (D-039), Hyprland's control socket and the wlroots protocols (D-031), and the system's VA-API driver for H.264 (Q-28).
 **Decision:**
-- **Format:** one AppImage per release and architecture, `snapslash-<version>-linux-x86_64.AppImage` (ARM64 later, Q-35), next to the Windows ZIPs in the GitHub release (D-037). It carries Qt 6.8.3 with Qt Multimedia, Qt's FFmpeg, LayerShellQt built against that Qt (Q-34), and the GNOME extension of the same version. libpipewire and libva come from the system: libpipewire loads its modules from a path compiled into it, which differs between distributions (`/usr/lib64` on Fedora), and Qt's FFmpeg loads libva at run time anyway, with the graphics driver that belongs to it; every GNOME 46 desktop has libpipewire. It uses the static AppImage runtime, which needs no `libfuse2` (Ubuntu 24.04 ships none, Q-33). Built on Ubuntu 22.04, the oldest Ubuntu LTS that Qt 6.8 still supports, so it runs on systems with glibc 2.35 or newer.
+- **Format:** one AppImage per release and architecture, `snapslash-<version>-linux-x86_64.AppImage` (ARM64 later, Q-35), next to the Windows ZIPs in the GitHub release (D-037). It carries Qt 6.12.1 (D-052) with Qt Multimedia, Qt's FFmpeg, LayerShellQt built against that Qt (Q-34), and the GNOME extension of the same version. libpipewire and libva come from the system: libpipewire loads its modules from a path compiled into it, which differs between distributions (`/usr/lib64` on Fedora), and Qt's FFmpeg loads libva at run time anyway, with the graphics driver that belongs to it; every GNOME 46 desktop has libpipewire. It uses the static AppImage runtime, which needs no `libfuse2` (Ubuntu 24.04 ships none, Q-33). Built on Ubuntu 22.04, the oldest Ubuntu LTS that Qt 6.12 still supports, so it runs on systems with glibc 2.35 or newer.
 - **First start, without a shell:** the user downloads the file, ticks "Als Programm ausführen" once in the file's properties and starts it. The app then sets itself up for the user, nothing system-wide and no administrator rights:
   - a desktop entry in `~/.local/share/applications` with its icon (D-036), pointing at the AppImage's path (`$APPIMAGE`), updated when the file was moved;
   - a link `~/.local/bin/snapslash` to the AppImage, so desktop key bindings and the command line (F-48, D-034) keep working by name;
@@ -636,7 +636,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 
 **Context:** macOS is a target since D-002, but nothing was built for it yet (2026-11-13). Before the ScreenCaptureKit backend is written, the editor and the shared core should build and run on a Mac, so that problems with Apple's Clang, the bundle layout and Qt's deployment show up early. Nobody on the team builds on a Mac day to day.
 **Decision:**
-- **Bundle:** on macOS the program is `Snapslash.app` (`MACOSX_BUNDLE`, bundle id `ch.netslash.Snapslash`, the app id of D-036), with `resources/macos/Info.plist.in` and the icon `resources/macos/Snapslash.icns` (the logo on Apple's icon grid: 824 of 1024 px). Minimum macOS 14 (D-002), set as `CMAKE_OSX_DEPLOYMENT_TARGET`.
+- **Bundle:** on macOS the program is `Snapslash.app` (`MACOSX_BUNDLE`, bundle id `ch.netslash.Snapslash`, the app id of D-036), with `resources/macos/Info.plist.in` and the icon `resources/macos/Snapslash.icns` (the logo on Apple's icon grid: 824 of 1024 px). Minimum macOS 14.4 (D-052), set as `CMAKE_OSX_DEPLOYMENT_TARGET`.
 - **Package:** `scripts/build-macos-app.sh` builds one **universal** program (arm64 and x86_64; Qt for macOS is universal), puts Qt into the bundle with `macdeployqt`, adds Qt's German texts under `Contents/Resources/translations`, signs the bundle **ad hoc** (`codesign --sign -`), checks that it reports its version and packs it with a link to `/Applications` into `snapslash-<version>-macos.dmg`.
 - **CI:** the CI workflow builds and tests on `macos-15` (arm64, Debug, `-Wall -Wextra`, warnings as errors), and `macos.yml` builds the disk image for every pull request as a workflow artifact, like the AppImage (D-041).
 - **Not yet:** no capture backend ("Fenster", "Bereich" and "Bildschirm" say that capturing is not supported, as on Windows before D-022; since D-047 there is one), no global hotkeys, no update path (installation kind *Other*), no macOS file in the releases.
@@ -706,3 +706,14 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 - File names keep the letters of every language ("Über", "Zürich"); before, only a-z survived. Names are shortened to 200 bytes in UTF-8.
 **Rejected:** Asking before overwriting on Ctrl+S: it is meant to save without a question. Overwriting the file of the same image on a second Ctrl+S: with the default pattern, which has the time in it, every save already is a new file.
 **Consequences:** BMP, GIF, TIFF and the like, which happened to open before, no longer do; F-06 never promised them.
+
+## D-052 Qt 6.12 LTS, and a new Qt version about every six months
+
+**Context:** Code review (2026-12-22). Qt 6.8.3 was the last open-source release of 6.8; later patch releases are commercial only, so its known vulnerabilities (Markdown, JSON, HTTP, SVG and others) stay open. Qt 6.12 is the current LTS release.
+**Decision:**
+- **Qt 6.12.1** on all platforms, for development, CI and packages; CMake asks for 6.12 or later, so no older Qt is used by accident.
+- **macOS 14.4** is the new minimum (Qt 6.12's own), instead of 14.0. Windows 10 (1903 and later) and glibc 2.35 for the AppImage stay.
+- The AppImage builds LayerShellQt 6.8.4 with ECM 6.33 (needs CMake 3.30); LayerShellQt uses Qt's private API and has to fit the Qt version. Qt's Wayland platform plugins are one file now, `libqwayland.so`.
+- Open-source patch releases of a Qt version end when the next one is out, for LTS versions too. The project therefore moves to the next open-source Qt release when it appears, about every six months.
+**Rejected:** Staying on 6.8.3 (no more fixes). A commercial licence for the 6.8 patches. Another UI toolkit or Rust with a web view (Tauri): a rewrite of most of the app, with a web engine to keep up to date instead of Qt; the reasons of D-013 still hold.
+**Consequences:** Qt 6.12 is the last version that runs on Windows 10. The next Qt upgrade has to decide whether Windows 10 is dropped (Q-38). H.264 on Linux still needs the graphics card (Q-28).

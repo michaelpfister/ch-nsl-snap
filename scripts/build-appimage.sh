@@ -6,11 +6,11 @@
 #
 # Usage: scripts/build-appimage.sh [output.AppImage]
 #
-# Needs, besides the build tools: glib-compile-schemas (libglib2.0-bin) and
+# Needs, besides the build tools: CMake 3.30 (for KDE's ECM), glib-compile-schemas (libglib2.0-bin) and
 # rsvg-convert (librsvg2-bin).
 #
 # Environment:
-#   QT_DIR          Qt 6.8.3 for gcc_64 (default: ~/Qt/6.8.3/gcc_64)
+#   QT_DIR          Qt 6.12.1 for gcc_64 (default: ~/Qt/6.12.1/gcc_64)
 #   VERSION_SUFFIX  pre-release part of the version, e.g. beta.1 (default: none)
 #   WORK            folder for downloads and builds (default: build-appimage)
 #
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-QT_DIR=${QT_DIR:-$HOME/Qt/6.8.3/gcc_64}
+QT_DIR=${QT_DIR:-$HOME/Qt/6.12.1/gcc_64}
 VERSION_SUFFIX=${VERSION_SUFFIX:-}
 WORK=$(mkdir -p "${WORK:-$repo/build-appimage}" && cd "${WORK:-$repo/build-appimage}" && pwd)
 
@@ -69,10 +69,10 @@ download "$gh/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64" 
 chmod +x "$tools"/*.AppImage
 
 kde=https://download.kde.org/stable
-download "$kde/frameworks/6.10/extra-cmake-modules-6.10.0.tar.xz" \
-    506989a0d400913403e669c1912238db053cd6b38dff74b17e2e6f879c79cca0 "$WORK/extra-cmake-modules-6.10.0.tar.xz"
-download "$kde/plasma/6.3.5/layer-shell-qt-6.3.5.tar.xz" \
-    7062ca0e50dcce97dd11d8adf1b86d49f1c56423f2341dceb3ea40dc48206e25 "$WORK/layer-shell-qt-6.3.5.tar.xz"
+download "$kde/frameworks/6.33/extra-cmake-modules-6.33.0.tar.xz" \
+    fac715dbed88a9faa8ca0c43d7c2fc83d748707a5038178c472ed469cef6fd12 "$WORK/extra-cmake-modules-6.33.0.tar.xz"
+download "$kde/plasma/6.8.4/layer-shell-qt-6.8.4.tar.xz" \
+    56a82dfa65ac139561bc27c68768746ba4ad521eb85112b3c41308bf301c9130 "$WORK/layer-shell-qt-6.8.4.tar.xz"
 
 # --- LayerShellQt ---------------------------------------------------------
 
@@ -82,16 +82,24 @@ download "$kde/plasma/6.3.5/layer-shell-qt-6.3.5.tar.xz" \
 deps=$WORK/deps
 if [ ! -f "$deps/lib/libLayerShellQtInterface.so.6" ]; then
     rm -rf "$WORK/src" && mkdir -p "$WORK/src"
-    tar -xJf "$WORK/extra-cmake-modules-6.10.0.tar.xz" -C "$WORK/src"
-    tar -xJf "$WORK/layer-shell-qt-6.3.5.tar.xz" -C "$WORK/src"
-    cmake -S "$WORK/src/extra-cmake-modules-6.10.0" -B "$WORK/src/ecm-build" -G Ninja \
+    tar -xJf "$WORK/extra-cmake-modules-6.33.0.tar.xz" -C "$WORK/src"
+    tar -xJf "$WORK/layer-shell-qt-6.8.4.tar.xz" -C "$WORK/src"
+    cmake -S "$WORK/src/extra-cmake-modules-6.33.0" -B "$WORK/src/ecm-build" -G Ninja \
         -DCMAKE_INSTALL_PREFIX="$deps" -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
-    cmake --build "$WORK/src/ecm-build" && cmake --install "$WORK/src/ecm-build"
+    # One command per line: after a failure in "a && b", set -e goes on.
+    cmake --build "$WORK/src/ecm-build"
+    cmake --install "$WORK/src/ecm-build"
+    # Qt's private Wayland headers name a type that only libwayland 1.24 and
+    # later declares; Ubuntu's is older. Declaring it is enough: nothing here
+    # uses it, and Qt's libraries run with the older libwayland.
+    echo 'struct wl_fixes;' > "$WORK/src/wayland-compat.h"
     # CMAKE_INSTALL_LIBDIR=lib: the same path on every distribution.
-    cmake -S "$WORK/src/layer-shell-qt-6.3.5" -B "$WORK/src/lsq-build" -G Ninja \
+    cmake -S "$WORK/src/layer-shell-qt-6.8.4" -B "$WORK/src/lsq-build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$deps" -DCMAKE_INSTALL_LIBDIR=lib \
-        -DCMAKE_PREFIX_PATH="$QT_DIR;$deps" -DBUILD_TESTING=OFF
-    cmake --build "$WORK/src/lsq-build" && cmake --install "$WORK/src/lsq-build"
+        -DCMAKE_PREFIX_PATH="$QT_DIR;$deps" -DBUILD_TESTING=OFF \
+        -DCMAKE_CXX_FLAGS="-include $WORK/src/wayland-compat.h"
+    cmake --build "$WORK/src/lsq-build"
+    cmake --install "$WORK/src/lsq-build"
 fi
 
 # --- The app --------------------------------------------------------------
@@ -134,7 +142,7 @@ icon=$appdir/usr/share/icons/hicolor/scalable/apps/ch.netslash.Snapslash.svg
 #    linuxdeploy never copies them (its exclude list), the system has them.
 export QMAKE=$QT_DIR/bin/qmake
 export LD_LIBRARY_PATH=$deps/lib:$QT_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so"
+export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
 "$tools/linuxdeploy-x86_64.AppImage" --appdir "$appdir" --plugin qt \
     --exclude-library 'libpipewire-0.3.so*' \
     --desktop-file "$desktop" --icon-file "$icon"

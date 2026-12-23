@@ -1,5 +1,5 @@
 # Snapslash as a Nix package (docs/07-development-setup.md, "NixOS").
-# Built with nixpkgs' current Qt 6; the app needs 6.8 or later.
+# Built with nixpkgs' current Qt 6; the app needs 6.12 or later.
 {
   lib,
   stdenv,

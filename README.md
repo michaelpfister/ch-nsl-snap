@@ -91,10 +91,10 @@ A running Snapslash does the capture itself, so key bindings never open a second
 
 ## Development
 
-C++20 with Qt 6.8 Widgets and CMake. The capture is platform-specific; the editor and everything else is shared.
+C++20 with Qt 6.12 Widgets and CMake. The capture is platform-specific; the editor and everything else is shared.
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/gcc_64
 cmake --build build && ctest --test-dir build
 ```
 
