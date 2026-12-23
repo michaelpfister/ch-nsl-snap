@@ -30,6 +30,7 @@ public:
     void startStream() override;
     void requestFrame() override;
     void stopStream() override;
+    QList<QScreen *> recordedScreens() const override { return m_pick.screens; }
 
 private:
     void onPicked(const MacBackend::VideoPick &pick);

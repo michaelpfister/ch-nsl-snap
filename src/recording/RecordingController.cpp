@@ -1,5 +1,6 @@
 #include "recording/RecordingController.h"
 
+#include "capture/CaptureHints.h"
 #include "capture/Countdown.h"
 #include "recording/RecordingIndicator.h"
 #include "recording/VideoEncoder.h"
@@ -9,6 +10,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -101,7 +104,17 @@ void RecordingController::onPicked(RecordingBackend::Source, const QString &titl
         reset();
         emit cancelled();
     });
-    m_countdown->start(std::max(kMinCountdownSeconds, m_delay));
+    // On the monitor that will be recorded: the user looks there. It is gone
+    // before the first frame. The stop button may appear elsewhere, to stay
+    // out of the video; then the countdown says so.
+    const QList<QScreen *> recorded = m_backend->recordedScreens();
+    QScreen *primary = QGuiApplication::primaryScreen();
+    QScreen *countdownScreen = recorded.isEmpty() || recorded.contains(primary) ? primary : recorded.first();
+    QScreen *stopScreen = m_backend->indicatorScreen() ? m_backend->indicatorScreen() : primary;
+    if (!recorded.isEmpty() && !recorded.contains(stopScreen))
+        m_countdown->setNote(
+            CaptureHints::stopOnOtherScreen(QGuiApplication::screens().size() - recorded.size() > 1));
+    m_countdown->start(std::max(kMinCountdownSeconds, m_delay), countdownScreen);
 }
 
 QString RecordingController::temporaryPath() const

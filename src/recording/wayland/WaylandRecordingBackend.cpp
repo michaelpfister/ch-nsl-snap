@@ -1,5 +1,6 @@
 #include "recording/wayland/WaylandRecordingBackend.h"
 
+#include "capture/wayland/LayerShell.h"
 #include "recording/wayland/WaylandStream.h"
 
 #include <QGuiApplication>
@@ -87,4 +88,13 @@ QScreen *WaylandRecordingBackend::indicatorScreen() const
             return screen;
     }
     return m_pick.screens.isEmpty() ? nullptr : m_pick.screens.first();
+}
+
+QList<QScreen *> WaylandRecordingBackend::recordedScreens() const
+{
+    // Without layer surfaces the compositor places the countdown and the
+    // stop button, so nothing can be said about their monitors.
+    if (m_pick.window || !LayerShell::isAvailable())
+        return {};
+    return m_pick.screens;
 }

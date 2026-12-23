@@ -48,6 +48,13 @@ target_link_libraries(tst_recording PRIVATE nsl_snap_core Qt6::Test)
 add_test(NAME tst_recording COMMAND tst_recording)
 set_tests_properties(tst_recording PROPERTIES ENVIRONMENT "${NSL_OFFSCREEN_ENV}")
 
+# The countdown of a video on two simulated monitors (D-039). It chooses the
+# offscreen platform itself, with a description of the monitors.
+qt_add_executable(tst_recordscreens tst_recordscreens.cpp)
+target_link_libraries(tst_recordscreens PRIVATE nsl_snap_core Qt6::Test)
+add_test(NAME tst_recordscreens COMMAND tst_recordscreens)
+set_tests_properties(tst_recordscreens PROPERTIES ENVIRONMENT "${NSL_OFFSCREEN_ENV}")
+
 # Registers real hotkeys with Windows (F-42); offscreen is enough.
 qt_add_executable(tst_hotkeys tst_hotkeys.cpp)
 target_link_libraries(tst_hotkeys PRIVATE nsl_snap_core Qt6::Test)
@@ -75,7 +82,7 @@ endif()
 # to the debugger instead of the console; tests must be console programs,
 # so ctest --output-on-failure shows what failed.
 if(WIN32)
-    foreach(test_target tst_windowimage tst_editor tst_blur tst_resample tst_view tst_capture tst_overlay tst_wincapture tst_hotkeys tst_recording)
+    foreach(test_target tst_windowimage tst_editor tst_blur tst_resample tst_view tst_capture tst_overlay tst_wincapture tst_hotkeys tst_recording tst_recordscreens)
         set_target_properties(${test_target} PROPERTIES WIN32_EXECUTABLE FALSE)
     endforeach()
 endif()

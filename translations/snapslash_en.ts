@@ -46,6 +46,14 @@
         <translation>Esc or click: cancel</translation>
     </message>
     <message>
+        <source>Stoppen: oben rechts auf einem anderen Monitor</source>
+        <translation>Stop: top right on another monitor</translation>
+    </message>
+    <message>
+        <source>Stoppen: oben rechts auf dem anderen Monitor</source>
+        <translation>Stop: top right on the other monitor</translation>
+    </message>
+    <message>
         <source>Video: Fenster anklicken · S: Bildschirm · Esc: Abbrechen</source>
         <translation>Video: click a window · S: screen · Esc: cancel</translation>
     </message>
