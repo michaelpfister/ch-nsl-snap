@@ -189,7 +189,8 @@ A release is a version tag; `.github/workflows/release.yml` does the rest (D-037
    ```
 
 3. The workflow checks the tag against both versions, builds the Windows ZIPs (x64, ARM64) and the Linux AppImage, writes `SHA256SUMS.txt` and creates the release with notes generated from the merged pull requests. A tag with `-` (`v0.3.0-beta.1`) becomes a pre-release, which the app offers only with the setting "Auch Vorabversionen anbieten".
-4. Edit the notes on GitHub if needed: the app shows them in its update dialog (Markdown).
+4. A release created on GitHub's website together with the tag works too, once step 1 is merged: the workflow adds the files and leaves title, notes and the pre-release mark alone.
+5. Edit the notes on GitHub if needed: the app shows them in its update dialog (Markdown).
 
 To try an update before the first real one: release a pre-release, start the ZIP of an older pre-release, and enable pre-releases in the settings.
 
