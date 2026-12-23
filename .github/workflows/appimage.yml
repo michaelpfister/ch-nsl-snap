@@ -41,8 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Build tools; the libraries Qt's plugins load, so linuxdeploy can copy
-      # them (libxcb-*, libpulse); libva, which Qt Multimedia links, and
-      # patchelf; glib-compile-schemas for the extension; rsvg-convert for the
+      # them (libxcb-*, libxrandr, libpulse); libva, which Qt Multimedia links,
+      # and patchelf; glib-compile-schemas for the extension; rsvg-convert for the
       # AppImage's icon (.DirIcon, a PNG).
       # GCC 12: Ubuntu 22.04's GCC 11 lacks parts of C++20.
       - name: Install system packages
@@ -52,7 +52,7 @@ jobs:
           ninja-build g++-12 libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev
           libwayland-dev wayland-protocols libpipewire-0.3-dev libglib2.0-bin librsvg2-bin
           libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0
-          libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libpulse0 libva2 libva-drm2 patchelf
+          libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxrandr2 libpulse0 libva2 libva-drm2 patchelf
 
       # Ubuntu 22.04's CMake (3.22) is too old for the app and KDE's ECM.
       - name: Install CMake and aqtinstall
