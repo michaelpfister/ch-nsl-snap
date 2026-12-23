@@ -6,3 +6,5 @@ CMakeLists.txt.user
 # Compiled by scripts/dev-install.sh
 gnome-extension/*/schemas/gschemas.compiled
 build-macos/
+# Written by aqt when it runs in this folder
+aqtinstall.log

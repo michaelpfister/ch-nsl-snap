@@ -6,6 +6,8 @@
 # Built on Ubuntu 22.04, the oldest Ubuntu LTS that Qt 6.12 supports: the
 # AppImage carries its libraries but uses the system's glibc, so it runs on
 # systems with this glibc (2.35) or a newer one.
+# It is a container: GitHub removes its own Ubuntu 22.04 runner on
+# 17 April 2027.
 
 name: AppImage
 
@@ -24,52 +26,73 @@ permissions:
 jobs:
   appimage:
     name: AppImage (Linux x86_64)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      QT_DIR: /opt/Qt/6.12.1/gcc_64
     steps:
-      - uses: actions/checkout@v4
+      # The container is bare: what the checkout and ci-apt-install.sh need.
+      - name: Install git and sudo
+        run: apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y git ca-certificates sudo
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Build tools; the libraries Qt's plugins load, so linuxdeploy can copy
-      # them (libxcb-*, libpulse); libva, which Qt Multimedia links, and patchelf; glib-compile-schemas for the extension;
-      # rsvg-convert for the AppImage's icon (.DirIcon, a PNG).
+      # them (libxcb-*, libxrandr, libpulse); libva, which Qt Multimedia links,
+      # and patchelf; glib-compile-schemas for the extension; rsvg-convert for the
+      # AppImage's icon (.DirIcon, a PNG).
       # GCC 12: Ubuntu 22.04's GCC 11 lacks parts of C++20.
       - name: Install system packages
         run: >
           scripts/ci-apt-install.sh
+          curl file xz-utils python3-venv pkg-config
           ninja-build g++-12 libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev
           libwayland-dev wayland-protocols libpipewire-0.3-dev libglib2.0-bin librsvg2-bin
           libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0
-          libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libpulse0 libva2 libva-drm2 patchelf
+          libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxrandr2 libpulse0 libva2 libva-drm2 patchelf
+
+      # Ubuntu 22.04's CMake (3.22) is too old for the app and KDE's ECM.
+      - name: Install CMake and aqtinstall
+        run: |
+          python3 -m venv /opt/tools
+          /opt/tools/bin/pip install cmake==4.5.1 aqtinstall==3.3.0
+          echo /opt/tools/bin >> "$GITHUB_PATH"
+
+      # Not with install-qt-action: it takes the Python of the runner, which
+      # is built for a newer glibc than the container's.
+      - name: Cache Qt
+        id: qt-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.QT_DIR }}
+          key: qt-6.12.1-linux_gcc_64-v1
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: 6.12.1
-          host: linux
-          target: desktop
-          arch: linux_gcc_64
-          modules: qtimageformats qtmultimedia
-          cache: true
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        run: aqt install-qt linux desktop 6.12.1 linux_gcc_64 -m qtimageformats qtmultimedia -O /opt/Qt
 
       # Downloads and LayerShellQt, kept between runs (the script checks
       # the downloads' SHA-256 sums again).
       - name: Cache downloads and LayerShellQt
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build-appimage/tools
             build-appimage/*.tar.xz
             build-appimage/deps
-          key: appimage-deps-${{ hashFiles('scripts/build-appimage.sh') }}
+          key: appimage-deps-container-${{ hashFiles('scripts/build-appimage.sh') }}
 
       - name: Build the AppImage
         env:
           CC: gcc-12
           CXX: g++-12
-          QT_DIR: ${{ env.QT_ROOT_DIR }}
           VERSION_SUFFIX: ${{ inputs.version-suffix }}
         run: scripts/build-appimage.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: appimage-x86_64
           path: build-appimage/snapslash-*-linux-x86_64.AppImage

@@ -1,0 +1,21 @@
+# Dependabot opens a pull request when a newer version is out:
+#  - the actions of the workflows, which are pinned to commits (the comment
+#    behind each names the version; Dependabot updates both),
+#  - flake.lock, the nixpkgs version the Nix package is built with.
+# Not covered: Qt, aqtinstall and what scripts/build-appimage.sh downloads.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: monthly

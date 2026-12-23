@@ -49,7 +49,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on `m
 - **Build and test:** Ubuntu 24.04, Qt 6.12.1 via aqtinstall (`jurplel/install-qt-action`, cached), Debug build with `-Wall -Wextra` and warnings as errors, then `ctest` with `QT_QPA_PLATFORM=offscreen`.
 - **Windows x64 and ARM64:** `windows-2022` and `windows-11-arm`, Qt 6.12.1 via aqtinstall per architecture (cached), MSVC for the runner's own architecture, Debug build with warnings as errors at MSVC's default level, then `ctest` offscreen. There is no Windows capture backend yet, so this covers the editor and the shared core.
 - **macOS:** `macos-15` (arm64), Qt 6.12.1 for macOS (universal), Debug build with `-Wall -Wextra` (also for the Objective-C++) and warnings as errors, then `ctest` offscreen. The capture needs the screen recording permission and is tried by hand (D-047). `macos.yml` builds the disk image (artifact `macos-universal`).
+- **Linux AppImage:** see "Building the AppImage".
 - **Extension and tools:** `node --check` on `.mjs` copies of the extension files, `py_compile` of `tools/nsl-snap-pick`, `bash -n` of the scripts.
+
+The actions the workflows use are pinned to commits, with the version in a comment. Dependabot (`.github/dependabot.yml`) opens a pull request each month when there are newer ones, and one when nixpkgs in `flake.lock` is behind. Nothing in CI builds the Nix package: run `nix build` before merging a change of `flake.lock`.
 
 The same build locally, warnings as errors:
 
@@ -114,7 +117,7 @@ The new texts appear in the file as `type="unfinished"`: translate them in Qt Li
 
 ### Building the AppImage
 
-The Linux package (D-041) is built by one script; CI runs it on Ubuntu 22.04 for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin`, `librsvg2-bin` and `patchelf`, and CMake 3.30 or later (for KDE's ECM; Ubuntu 24.04 has 3.28, `pip install cmake` in a venv gives a newer one):
+The Linux package (D-041) is built by one script; CI runs it in an Ubuntu 22.04 container, for its glibc 2.35, for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin`, `librsvg2-bin` and `patchelf`, and CMake 3.30 or later (for KDE's ECM; Ubuntu 24.04 has 3.28, `pip install cmake` in a venv gives a newer one):
 
 ```bash
 QT_DIR=$HOME/Qt/6.12.1/gcc_64 scripts/build-appimage.sh
@@ -155,6 +158,8 @@ nix run github:michaelpfister/ch-nsl-snap        # or, in a checkout:
 nix build && ./result/bin/snapslash
 nix develop                                      # shell with all build tools, then cmake as above
 ```
+
+`flake.lock` fixes the nixpkgs version, so the package builds the same everywhere; `nix flake update` moves it to the current one.
 
 In a NixOS configuration: add the flake as an input and `inputs.snapslash.packages.${pkgs.system}.default` to `environment.systemPackages`.
 

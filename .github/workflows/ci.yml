@@ -12,12 +12,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   app:
     name: Build and test (Linux, Qt 6.12.1)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # docs/07-development-setup.md, step 1. With retries and a fallback
       # mirror: the runner's Azure mirror is sometimes unreachable.
@@ -29,7 +32,7 @@ jobs:
       # Qt 6.12.1 via aqtinstall, as on the development machines (D-013);
       # never the distribution's Qt 6.4.
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: 6.12.1
           host: linux
@@ -98,9 +101,9 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -108,7 +111,7 @@ jobs:
       # (docs/07-development-setup.md); cached per architecture.
       - name: Cache Qt
         id: qt-cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\Qt\6.12.1\${{ matrix.qt-dir }}
           key: qt-6.12.1-${{ matrix.aqt-arch }}-v2 # v2: with qtmultimedia
@@ -122,7 +125,7 @@ jobs:
           python -m aqt install-qt ${{ matrix.aqt-host }} desktop 6.12.1 ${{ matrix.aqt-arch }} -m qtimageformats qtmultimedia -O C:\Qt
 
       # The MSVC compiler for the runner's own architecture.
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.arch }}
 
@@ -171,13 +174,13 @@ jobs:
     name: Build and test (macOS arm64, Qt 6.12.1)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Ninja
         run: brew install ninja
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: 6.12.1
           host: mac
@@ -212,9 +215,9 @@ jobs:
     name: Check GNOME extension and tools
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
