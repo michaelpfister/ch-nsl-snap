@@ -228,6 +228,7 @@ class SnapService {
             Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
         this._selection = null;
         this._busy = false;
+        this._destroyed = false;
     }
 
     get Version() {
@@ -302,9 +303,11 @@ class SnapService {
                 this._countdown = null;
                 if (!go)
                     throw new CaptureError('Cancelled', 'Cancelled by the user');
+                this._throwIfDestroyed();
             }
             // Freeze first, then select on the frozen picture (D-011).
             const frozen = await freeze();
+            this._throwIfDestroyed();
             this._selection = select(frozen, mode, how, hints, video);
             const result = await this._selection.promise;
             this._selection = null;
@@ -322,7 +325,16 @@ class SnapService {
         }
     }
 
+    // The extension may be turned off while a capture waits, e.g. when the
+    // screen locks. There is no selection to cancel yet then, so the capture
+    // has to notice by itself before it puts the overlay on the screen.
+    _throwIfDestroyed() {
+        if (this._destroyed)
+            throw new CaptureError('Cancelled', 'The extension was turned off');
+    }
+
     destroy() {
+        this._destroyed = true;
         this._countdown?.cancel();
         this._countdown = null;
         this._selection?.cancel();

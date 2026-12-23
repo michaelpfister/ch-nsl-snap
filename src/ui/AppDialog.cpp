@@ -324,8 +324,9 @@ QPushButton *AppDialog::exec()
     auto *card = static_cast<Card *>(m_card);
     card->onEnter = [&] {
         // Enter presses the button with the focus, else the default one.
+        // `card`, not m_card: that one is null while the dialog is open.
         auto *focused = qobject_cast<QPushButton *>(QApplication::focusWidget());
-        if (focused && m_card->isAncestorOf(focused))
+        if (focused && card->isAncestorOf(focused))
             finish(focused);
         else if (defaultButton)
             finish(defaultButton);

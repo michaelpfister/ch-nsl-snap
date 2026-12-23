@@ -99,6 +99,24 @@ private slots:
         }
     }
 
+    void enterPressesTheFocusedButton()
+    {
+        // Tab to a button, then Enter: that one, not the default button.
+        QWidget window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        AppDialog dialog(&window, AppDialog::Kind::Question, QStringLiteral("Einrichten?"));
+        QPushButton *later = dialog.addButton(QStringLiteral("Später"), AppDialog::Role::Cancel);
+        QPushButton *setUp = dialog.addButton(QStringLiteral("Einrichten"), AppDialog::Role::Primary);
+        whenOpen([&] {
+            QCOMPARE(focused(), setUp);
+            QTest::keyClick(focused(), Qt::Key_Tab);
+            QCOMPARE(focused(), later);
+            QTest::keyClick(focused(), Qt::Key_Return);
+        });
+        QCOMPARE(dialog.exec(), later);
+    }
+
     void tabStaysInTheCard()
     {
         QWidget window;

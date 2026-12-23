@@ -18,6 +18,13 @@
 #include <QToolButton>
 #include <QTest>
 
+#ifdef Q_OS_LINUX
+#include <QScopeGuard>
+
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 namespace {
 
 Version v(const char *text)
@@ -219,6 +226,45 @@ private slots:
         QCOMPARE(ready.size(), 0);
         QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("Snapslash.update.zip"))));
     }
+
+#ifdef Q_OS_LINUX
+    void fullDiskIsReported()
+    {
+        QTemporaryDir dir;
+        const QByteArray content(100'000, 'x');
+        QFile zip(dir.filePath(QStringLiteral("package.zip")));
+        QVERIFY(zip.open(QIODevice::WriteOnly));
+        zip.write(content);
+        zip.close();
+
+        Releases::Release release;
+        release.version = v("0.2.0");
+        Releases::Asset asset;
+        asset.name = Releases::windowsAssetName(release.version);
+        asset.url = QUrl::fromLocalFile(zip.fileName());
+        asset.sha256 = QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex();
+        release.assets.append(asset);
+
+        // A size limit for files stands in for the full disk; without the
+        // signal, writing beyond it fails with an error.
+        rlimit before;
+        QCOMPARE(getrlimit(RLIMIT_FSIZE, &before), 0);
+        const auto restore = qScopeGuard([&before] { setrlimit(RLIMIT_FSIZE, &before); });
+        std::signal(SIGXFSZ, SIG_IGN);
+        rlimit small = before;
+        small.rlim_cur = 1000;
+        QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+
+        UpdateInstaller installer;
+        installer.setApplicationDir(dir.filePath(QStringLiteral("Snapslash")));
+        QSignalSpy failed(&installer, &UpdateInstaller::failed);
+        installer.prepare(release);
+        QVERIFY(failed.size() == 1 || failed.wait(5000));
+        QCOMPARE(failed.size(), 1);
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("speichern")));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("Snapslash.update.zip"))));
+    }
+#endif
 
 #ifdef Q_OS_WIN
     // The whole Windows path with the real tar.exe and PowerShell: a ZIP

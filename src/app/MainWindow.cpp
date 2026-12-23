@@ -2,6 +2,7 @@
 #include "app/FileNames.h"
 #include "app/GlobalHotkeys.h"
 #include "app/GnomeExtensionSetup.h"
+#include "app/ImageFile.h"
 #include "app/LinuxIntegration.h"
 
 #include "app/PropertiesPanel.h"
@@ -46,7 +47,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
-#include <QImageReader>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
@@ -162,7 +162,9 @@ MainWindow::MainWindow(QWidget *parent)
     statusBar()->addPermanentWidget(m_toolHint);
     statusBar()->setSizeGripEnabled(false);
 
-    connect(m_view, &EditorView::fileDropped, this, &MainWindow::loadImageFile);
+    // Queued: loading may ask about unsaved changes, and the program the file
+    // comes from waits until the drop is handled.
+    connect(m_view, &EditorView::fileDropped, this, &MainWindow::loadImageFile, Qt::QueuedConnection);
     connect(m_view, &EditorView::zoomChanged, this, &MainWindow::updateZoomLabel);
     connect(m_toolRail, &ToolRail::toolChanged, this, &MainWindow::onToolChanged);
 
@@ -1216,8 +1218,8 @@ QString MainWindow::saveCapture(const CaptureResult &result, QString *error)
     EditorScene::setScaleMetadata(image, result.scale); // D-015
     const QString folder = Settings::saveFolder();
     QDir().mkpath(folder);
-    const QString path = QDir(folder).filePath(
-        FileNames::fromPattern(Settings::fileNamePattern(), name, QDateTime::currentDateTime()));
+    const QString path = FileNames::freePath(
+        folder, FileNames::fromPattern(Settings::fileNamePattern(), name, QDateTime::currentDateTime()));
     if (!image.save(path, "PNG")) {
         *error = tr("«%1» konnte nicht gespeichert werden.").arg(path);
         return {};
@@ -1354,9 +1356,9 @@ QString MainWindow::saveVideo(const QString &temporary, const QString &title, QS
 {
     const QString folder = Settings::saveFolder();
     QDir().mkpath(folder);
-    const QString path = QDir(folder).filePath(
+    const QString path = FileNames::freePath(
+        folder,
         FileNames::fromPattern(Settings::fileNamePattern(), title, QDateTime::currentDateTime(), QStringLiteral("mp4")));
-    QFile::remove(path);
     // rename() fails across file systems (/tmp on its own): then copy.
     if (!QFile::rename(temporary, path)) {
         if (!QFile::copy(temporary, path)) {
@@ -1401,7 +1403,11 @@ void MainWindow::pasteImage()
 {
     const QMimeData *mime = QApplication::clipboard()->mimeData();
     if (mime && mime->hasImage()) {
-        setImage(qvariant_cast<QImage>(mime->imageData()), 1.0, tr("Zwischenablage"), tr("Aus der Zwischenablage"));
+        // Taken first: the clipboard may change while the question is open.
+        const QImage image = qvariant_cast<QImage>(mime->imageData());
+        if (hasUnsavedChanges() && !confirmDiscard(tr("Bild einfügen?"), tr("Einfügen")))
+            return;
+        setImage(image, 1.0, tr("Zwischenablage"), tr("Aus der Zwischenablage"));
         return;
     }
     if (mime && mime->hasUrls() && mime->urls().first().isLocalFile()) {
@@ -1411,19 +1417,22 @@ void MainWindow::pasteImage()
     statusBar()->showMessage(tr("Die Zwischenablage enthält kein Bild."), 3000);
 }
 
-void MainWindow::loadImageFile(const QString &path)
+bool MainWindow::loadImageFile(const QString &path)
 {
-    QImageReader reader(path);
-    const QImage image = reader.read();
+    QString error;
+    const QImage image = ImageFile::read(path, &error);
     if (image.isNull()) {
         AppDialog::warning(this, tr("Bild öffnen"),
                              tr("«%1» konnte nicht geöffnet werden: %2")
-                                 .arg(QFileInfo(path).fileName(), reader.errorString()));
-        return;
+                                 .arg(QFileInfo(path).fileName(), error));
+        return false;
     }
+    if (hasUnsavedChanges() && !confirmDiscard(tr("Bild öffnen?"), tr("Öffnen")))
+        return false;
     const QString name = QFileInfo(path).completeBaseName();
     setImage(image, EditorScene::scaleFromMetadata(image), name, QFileInfo(path).fileName());
     m_handedOff = true; // the file is already on disk
+    return true;
 }
 
 void MainWindow::openRecentCapture(const QString &path)
@@ -1434,10 +1443,7 @@ void MainWindow::openRecentCapture(const QString &path)
         statusBar()->showMessage(tr("«%1» gibt es nicht mehr.").arg(QDir::toNativeSeparators(path)), 4000);
         return;
     }
-    if (hasUnsavedChanges() && !confirmDiscard(tr("Aufnahme öffnen?"), tr("Öffnen")))
-        return;
-    loadImageFile(path);
-    if (m_view->hasImage() && m_imageSource == QFileInfo(path).fileName())
+    if (loadImageFile(path))
         m_savedPath = path; // Ctrl+E and Ctrl+Alt+C know the file
 }
 
@@ -1492,7 +1498,7 @@ void MainWindow::saveImage()
         return;
     const QString folder = Settings::saveFolder();
     QDir().mkpath(folder);
-    writeImage(QDir(folder).filePath(suggestedFileName()));
+    writeImage(FileNames::freePath(folder, suggestedFileName()));
 }
 
 void MainWindow::saveImageAs()
@@ -1506,8 +1512,11 @@ void MainWindow::saveImageAs()
                                                 tr("PNG-Bild (*.png)"));
     if (path.isEmpty())
         return;
-    if (!path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive))
-        path += QStringLiteral(".png");
+    if (!path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)) {
+        // The dialog asked about overwriting only for the name as typed.
+        const QFileInfo typed(path);
+        path = FileNames::freePath(typed.absolutePath(), typed.fileName() + QStringLiteral(".png"));
+    }
     writeImage(path);
 }
 

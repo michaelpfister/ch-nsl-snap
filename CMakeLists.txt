@@ -38,6 +38,8 @@ add_library(nsl_snap_core STATIC
     src/app/CommandLine.h
     src/app/FileNames.cpp
     src/app/FileNames.h
+    src/app/ImageFile.cpp
+    src/app/ImageFile.h
     src/app/GlobalHotkeys.cpp
     src/app/GlobalHotkeys.h
     src/app/GnomeExtensionSetup.cpp

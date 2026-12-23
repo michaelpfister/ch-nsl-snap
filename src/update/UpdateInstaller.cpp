@@ -13,6 +13,9 @@ namespace {
 // The ZIP holds one folder with snapslash.exe and the Qt files.
 const char *const kZipFolder = "Snapslash";
 
+// Without any data for this long, the download has failed.
+constexpr int kTimeoutMs = 30'000;
+
 // Programs from the Windows folder by full path, never through PATH.
 QString windowsProgram(const QString &relativePath)
 {
@@ -98,19 +101,20 @@ void UpdateInstaller::download(const QUrl &url)
             return;
         }
         m_hash.reset();
+        m_writeFailed = false;
     }
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Snapslash/%1").arg(Version::current().toString()));
+    request.setTransferTimeout(kTimeoutMs);
     // GitHub answers with a redirect to its download servers; Qt follows
     // redirects that stay on https by default.
     m_reply = m_network->get(request);
     connect(m_reply, &QNetworkReply::readyRead, this, [this] {
         if (m_fetchingChecksums)
             return; // small: read at the end
-        const QByteArray chunk = m_reply->readAll();
-        m_file.write(chunk);
-        m_hash.addData(chunk);
+        if (!store(m_reply->readAll()))
+            m_reply->abort(); // ends in onDownloadFinished()
     });
     connect(m_reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64 total) {
         if (!m_fetchingChecksums)
@@ -119,12 +123,29 @@ void UpdateInstaller::download(const QUrl &url)
     connect(m_reply, &QNetworkReply::finished, this, &UpdateInstaller::onDownloadFinished);
 }
 
+bool UpdateInstaller::store(const QByteArray &data)
+{
+    m_hash.addData(data);
+    // Flushed, so a full disk shows here and not only when closing.
+    if (m_file.write(data) != data.size() || !m_file.flush())
+        m_writeFailed = true;
+    return !m_writeFailed;
+}
+
 void UpdateInstaller::onDownloadFinished()
 {
     QNetworkReply *reply = m_reply;
     m_reply = nullptr;
     reply->deleteLater();
 
+    if (!m_fetchingChecksums && !m_writeFailed && reply->error() == QNetworkReply::NoError)
+        store(reply->readAll()); // what came after the last readyRead()
+    if (m_writeFailed) {
+        // The checksum covers the received data, not the file: a file cut
+        // short by a full disk must not go on to be unpacked.
+        fail(tr("Die Datei liess sich nicht speichern: %1").arg(m_file.errorString()));
+        return;
+    }
     if (reply->error() != QNetworkReply::NoError) {
         fail(tr("Der Download ist fehlgeschlagen: %1").arg(reply->errorString()));
         return;
@@ -139,9 +160,6 @@ void UpdateInstaller::onDownloadFinished()
         download(m_asset.url);
         return;
     }
-    const QByteArray rest = reply->readAll();
-    m_file.write(rest);
-    m_hash.addData(rest);
     m_file.close();
     verifyAndUnpack();
 }
@@ -237,6 +255,7 @@ void UpdateInstaller::cancel()
         m_unpack = nullptr;
     }
     m_fetchingChecksums = false;
+    m_writeFailed = false;
     if (m_file.isOpen())
         m_file.close();
     QFile::remove(zipPath());

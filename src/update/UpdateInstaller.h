@@ -58,6 +58,8 @@ signals:
 
 private:
     void download(const QUrl &url);
+    // Adds to the file and the checksum; false once writing failed.
+    bool store(const QByteArray &data);
     void onDownloadFinished();
     void verifyAndUnpack();
     void fail(const QString &message);
@@ -72,6 +74,7 @@ private:
     Releases::Asset m_asset;
     QByteArray m_expectedSha256;
     bool m_fetchingChecksums = false;
+    bool m_writeFailed = false;
     QFile m_file;
     QCryptographicHash m_hash{QCryptographicHash::Sha256};
 };

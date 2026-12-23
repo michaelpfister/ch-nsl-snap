@@ -462,6 +462,13 @@
     </message>
 </context>
 <context>
+    <name>ImageFile</name>
+    <message>
+        <source>Nur PNG, JPEG und WebP werden unterstützt.</source>
+        <translation>Only PNG, JPEG and WebP are supported.</translation>
+    </message>
+</context>
+<context>
     <name>LinuxIntegration</name>
     <message>
         <source>«gsettings %1» ist fehlgeschlagen: %2</source>
@@ -943,10 +950,6 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <translation>Clear</translation>
     </message>
     <message>
-        <source>Aufnahme öffnen?</source>
-        <translation>Open the capture?</translation>
-    </message>
-    <message>
         <source>Beenden und in Zukunft nicht mehr nachfragen</source>
         <translation>Quit and do not ask again</translation>
     </message>
@@ -969,6 +972,18 @@ Ctrl+S saves straight into the folder from the settings</translation>
     <message>
         <source>Bildgrösse ändern (Ctrl+Alt+I)</source>
         <translation>Change image size (Ctrl+Alt+I)</translation>
+    </message>
+    <message>
+        <source>Bild einfügen?</source>
+        <translation>Paste the image?</translation>
+    </message>
+    <message>
+        <source>Einfügen</source>
+        <translation>Paste</translation>
+    </message>
+    <message>
+        <source>Bild öffnen?</source>
+        <translation>Open the image?</translation>
     </message>
 </context>
 <context>
@@ -2222,6 +2237,10 @@ Afterwards turn Snapslash off and on again in System Settings under “Privacy &
     <message>
         <source>Nur die portable Windows-Version kann sich selbst ersetzen.</source>
         <translation>Only the portable Windows version can replace itself.</translation>
+    </message>
+    <message>
+        <source>Die Datei liess sich nicht speichern: %1</source>
+        <translation>The file could not be saved: %1</translation>
     </message>
 </context>
 <context>
