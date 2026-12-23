@@ -2,6 +2,7 @@
 
 #include "capture/Countdown.h"
 #include "capture/PickGeometry.h"
+#include "capture/wayland/HyprlandIpc.h"
 #include "capture/wayland/WaylandFreeze.h"
 #include "recording/VideoFrames.h"
 
@@ -60,7 +61,8 @@ void WaylandBackend::captureScreen()
 
 bool WaylandBackend::canPickWindowsForVideo() const
 {
-    return HyprlandIpc::isRunning() && WaylandFreeze::canCaptureWindows();
+    // The stream knows only Hyprland's protocol so far (Q-39).
+    return HyprlandIpc::isRunning() && WaylandFreeze::canCaptureHyprlandWindows();
 }
 
 void WaylandBackend::pickForVideo(bool window)
@@ -85,9 +87,9 @@ void WaylandBackend::start(CaptureOverlay::Mode mode)
         emit failed(unavailableReason());
         return;
     }
-    if (mode == CaptureOverlay::Mode::Window && !(HyprlandIpc::isRunning() && WaylandFreeze::canCaptureWindows())) {
-        emit failed(tr("Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME "
-                       "und Hyprland. Bereich und Bildschirm funktionieren."));
+    if (mode == CaptureOverlay::Mode::Window && !WindowList::isAvailable()) {
+        emit failed(tr("Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME, "
+                       "Hyprland, Umbriel und Sway (ab 1.12). Bereich und Bildschirm funktionieren."));
         return;
     }
     if (delay() <= 0) {
@@ -112,18 +114,16 @@ void WaylandBackend::start(CaptureOverlay::Mode mode)
 
 void WaylandBackend::freezeAndPick(CaptureOverlay::Mode mode)
 {
-    // Which windows are visible, and where (Hyprland only); asked right
-    // before the freeze, so the list matches the pictures.
-    QList<HyprlandIpc::Window> windows;
-    if (HyprlandIpc::isRunning() && WaylandFreeze::canCaptureWindows())
-        windows = HyprlandIpc::visibleWindows(HyprlandIpc::request("j/clients"), HyprlandIpc::request("j/monitors"));
-    QList<uint32_t> handles;
-    for (const HyprlandIpc::Window &window : std::as_const(windows))
-        handles.append(window.handle);
+    // Which windows are visible, and where; asked right before the freeze,
+    // so the list matches the pictures. For a video only if a window can be
+    // recorded: the overlay offers the window mode as soon as it has windows.
+    QList<WindowList::Window> windows;
+    if (WindowList::isAvailable() && (!m_forVideo || canPickWindowsForVideo()))
+        windows = WindowList::visibleWindows();
 
     // Freeze first (D-011): the monitors and every window at once.
     const QList<QScreen *> screens = QGuiApplication::screens();
-    const WaylandFreeze::Pictures pictures = WaylandFreeze::capture(screens, handles, kFreezeTimeoutMs);
+    const WaylandFreeze::Pictures pictures = WaylandFreeze::capture(screens, windows, kFreezeTimeoutMs);
 
     QList<QRect> logical;
     QList<QSize> physical;
@@ -142,7 +142,7 @@ void WaylandBackend::freezeAndPick(CaptureOverlay::Mode mode)
         m_screens.append({screens[i], native[i], pictures.screens[i]});
 
     // The windows' frames in the app's native coordinates (topmost first),
-    // over the monitor Hyprland says the window is on.
+    // over the monitor the compositor says the window is on.
     QList<QRect> frames;
     m_windows.clear();
     m_windowPictures.clear();
@@ -153,10 +153,16 @@ void WaylandBackend::freezeAndPick(CaptureOverlay::Mode mode)
         for (qsizetype s = 0; s < screens.size(); ++s) {
             if (screens[s]->name() != windows[i].monitor)
                 continue;
-            frames << PickGeometry::logicalToNative(windows[i].rect, logical[s], native[s]);
+            const QRect rect = windows[i].staysOnMonitor ? windows[i].rect.intersected(logical[s]) : windows[i].rect;
+            if (rect.isEmpty())
+                break; // scrolled out of view
+            frames << PickGeometry::logicalToNative(rect, logical[s], native[s]);
             m_windows << windows[i];
             m_windowPictures << pictures.windows[i];
-            m_windowScales << double(native[s].width()) / std::max(1, logical[s].width());
+            const double monitorScale = double(native[s].width()) / std::max(1, logical[s].width());
+            m_windowScales << (windows[i].identifier.isEmpty()
+                                   ? monitorScale
+                                   : pictureScale(pictures.windows[i].size(), windows[i].rect.size(), monitorScale));
             break;
         }
     }
@@ -216,9 +222,19 @@ QRect WaylandBackend::frameInPicture(const QImage &picture, const QSize &windowS
                  QPoint(int(std::ceil((right + 1) / scale)) - 1, int(std::ceil((bottom + 1) / scale)) - 1));
 }
 
+double WaylandBackend::pictureScale(const QSize &picture, const QSize &windowSize, double monitorScale)
+{
+    // The picture is at least as large as the window (a client's own shadow
+    // can make it larger). Smaller than the window at the monitor's scale:
+    // it was drawn at scale 1.
+    const bool large = picture.width() >= windowSize.width() * monitorScale - kSizeTolerance
+                       && picture.height() >= windowSize.height() * monitorScale - kSizeTolerance;
+    return large ? monitorScale : 1.0;
+}
+
 void WaylandBackend::onWindowPicked(int index)
 {
-    const HyprlandIpc::Window window = m_windows[index];
+    const WindowList::Window window = m_windows[index];
     const QImage picture = m_windowPictures[index];
     const double scale = m_windowScales[index];
     finish();

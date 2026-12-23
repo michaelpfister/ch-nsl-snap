@@ -2,7 +2,7 @@
 
 #include "capture/CaptureBackend.h"
 #include "capture/CaptureOverlay.h"
-#include "capture/wayland/HyprlandIpc.h"
+#include "capture/wayland/WindowList.h"
 
 #include <QMargins>
 
@@ -10,10 +10,10 @@ class Countdown;
 
 // Capture on Wayland desktops other than GNOME that offer wlr-screencopy
 // (Hyprland, Sway and other wlroots-based ones; D-031). Freezes every
-// monitor, and on Hyprland every visible window, then lets the user pick
-// in the app's own overlay, as on Windows (D-022). Window capture needs
-// Hyprland: only it offers a window list (its control socket) and window
-// contents (hyprland-toplevel-export) to normal apps.
+// monitor, and where possible every visible window, then lets the user pick
+// in the app's own overlay, as on Windows (D-022). Window capture needs a
+// compositor that tells where its windows are (WindowList) and offers their
+// contents: Hyprland, Umbriel and Sway 1.12 (D-053).
 class WaylandBackend : public CaptureBackend
 {
     Q_OBJECT
@@ -57,6 +57,11 @@ public:
     // window is the rectangle of fully opaque pixels.
     static QRect frameInPicture(const QImage &picture, const QSize &windowSize, double scale);
 
+    // Image pixels per logical pixel of a window's picture from
+    // ext-image-copy-capture; public for the tests. Umbriel draws it at its
+    // monitor's scale, Sway (wlroots 0.20) always at scale 1.
+    static double pictureScale(const QSize &picture, const QSize &windowSize, double monitorScale);
+
 private:
     void start(CaptureOverlay::Mode mode);
     void freezeAndPick(CaptureOverlay::Mode mode);
@@ -67,7 +72,7 @@ private:
 
     QList<CaptureOverlay::Screen> m_screens;
     // The pickable windows (the overlay's frames) and their pictures.
-    QList<HyprlandIpc::Window> m_windows;
+    QList<WindowList::Window> m_windows;
     QList<QImage> m_windowPictures;
     QList<double> m_windowScales;
     CaptureOverlay *m_overlay = nullptr;

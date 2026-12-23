@@ -15,7 +15,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 
 ## D-002 Target platforms: Windows, macOS, GNOME and Hyprland on Wayland
 
-**Decision:** Windows 10/11, macOS 14.4 or later (14.0 until D-052), GNOME (46 and later) on Wayland and, since 2026-10-27, **Hyprland** on Wayland (D-031) are first-class. Other wlroots-based Wayland desktops (Sway, river, Wayfire, ...) get region and screen capture through wlr-screencopy (D-031), all others the portal (D-032). X11 is not a goal.
+**Decision:** Windows 10/11, macOS 14.4 or later (14.0 until D-052), GNOME (46 and later) on Wayland and, since 2026-10-27, **Hyprland** on Wayland (D-031) are first-class. Other wlroots-based Wayland desktops (Sway, river, Wayfire, ...) get region and screen capture through wlr-screencopy (D-031), Umbriel and Sway 1.12 also window capture (D-053), all others the portal (D-032). X11 is not a goal.
 **Rationale:** Windows and GNOME are in daily use. macOS was added on 2026-10-25 so that screenshots look the same on all platforms the team uses. Hyprland was added on 2026-10-27 because a team member uses it on NixOS (issue #11); it offers window capture to normal apps, so it gets the full feature set without an extension. KDE would allow more (KWin ScreenShot2), but nobody uses it here.
 **Consequences (macOS):**
 - Capture via ScreenCaptureKit: windows can be listed and captured individually, also when covered, without system shadow and with transparent corners. No extension needed. macOS 14 is required for `SCScreenshotManager`.
@@ -352,6 +352,8 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 
 ## D-031 Wayland without GNOME: freeze with wlr-screencopy, windows from Hyprland, pick in the app's own overlay
 
+*Extended by D-053 (2026-12-23): window capture on Umbriel and Sway through ext-image-copy-capture.*
+
 **Context:** A team member uses Hyprland on NixOS without GNOME (issue #11). The GNOME extension (D-003) does not exist there, and neither does the portal fallback D-002 promised. "Wayland does not allow capturing" is not quite right: Wayland itself forbids nothing; each compositor decides what it offers to apps. GNOME offers nothing, hence the extension. wlroots-based compositors offer **wlr-screencopy** (pictures of whole monitors) to every app; Hyprland additionally offers **hyprland-toplevel-export** (the contents of one window, also when covered) and its control socket (the `hyprctl` one), which lists every window with its position, size, monitor and workspace in logical pixels.
 **Decision:**
 - **Backend choice at start** (`createCaptureBackend`): GNOME (by `XDG_CURRENT_DESKTOP` or a running extension) keeps the extension. Otherwise, if the compositor offers wlr-screencopy, `WaylandBackend`; else the portal (D-032).
@@ -363,8 +365,8 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 **Rationale:** The same workflow and result as on GNOME and Windows, without an extension and without a system dialog per capture.
 **Rejected:**
 - An external tool (`grim`, `slurp`, `hyprshot`) with its output piped into the editor: no freeze before the selection (D-011), no window list, and one more dependency. It was the fallback considered first.
-- ext-image-copy-capture (the newer, compositor-neutral protocol): not yet offered by every Hyprland version in use; worth a look later (Q-22).
-- Window capture on other wlroots desktops: they offer no window list to apps.
+- ext-image-copy-capture (the newer, compositor-neutral protocol): not yet offered by every Hyprland version in use; worth a look later (Q-22). Done for Umbriel and Sway in D-053.
+- Window capture on other wlroots desktops: they offer no window list to apps. Umbriel and Sway do through their sockets (D-053).
 **Consequences:**
 - Hyprland with `ecosystem:enforce_permissions = true` asks once whether Snapslash may capture (`screencopy`), or needs a `permission` rule for its binary; a refused permission gives a black picture with "permission denied".
 - Tested in a headless Sway (2026-10-27): freeze of two monitors with scales 1 and 2, region and screen capture through the overlay with keyboard input, the countdown, Escape. Hyprland's window list and window export have unit tests with recorded `hyprctl` output; on a real Hyprland (NixOS, Nix package from the flake) a user reported that everything works, saving included (2026-10-27, issue #11, Q-21).
@@ -718,3 +720,19 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 - Open-source patch releases of a Qt version end when the next one is out, for LTS versions too. The project therefore moves to the next open-source Qt release when it appears, about every six months.
 **Rejected:** Staying on 6.8.3 (no more fixes). A commercial licence for the 6.8 patches. Another UI toolkit or Rust with a web view (Tauri): a rewrite of most of the app, with a web engine to keep up to date instead of Qt; the reasons of D-013 still hold.
 **Consequences:** Qt 6.12 is the last version that runs on Windows 10. The next Qt upgrade has to decide whether Windows 10 is dropped (Q-38). H.264 on Linux still needs the graphics card (Q-28).
+
+## D-053 Windows on Umbriel and Sway: ext-image-copy-capture, positions from the compositor's socket
+
+**Context:** Window capture fails on Umbriel, the wlroots-based compositor of Noctalia (issue #50): D-031 knows windows only on Hyprland. The issue asks for a way that works on every compositor. For the window's **contents** there is one now: ext-image-copy-capture with ext-foreign-toplevel-list, offered by Umbriel, Sway (1.12 or later), labwc, Hyprland, COSMIC and others (not by niri, KWin and Wayfire). For its **position**, which the pick on the frozen screen needs, there is none: no Wayland protocol tells an app where windows are.
+**Decision:**
+- **Contents** (`WaylandFreeze`): one session per visible window, which tells the buffer's size and format, then one frame per window together with the monitors' wlr-screencopy frames. A window that changes its size meanwhile is tried again; after 5 s a window without an answer is left out.
+- **Positions** (`WindowList`): a small reader per compositor. `UmbrielIpc` asks Umbriel's socket (`{"cmd":"windows"}`), `SwayIpc` Sway's (`get_tree`). Both give each window's identifier in ext-foreign-toplevel-list, which connects position and contents.
+- **Stacking order:** Sway's tree has it for floating windows. Umbriel does not report it but lists windows by how recently they had the focus; approximated as on Hyprland: scratchpad, pinned, full screen and floating, tiled.
+- **Hyprland keeps** its own protocol (D-031): it works there, also on older versions, and videos use it.
+- The pick stays interactive (D-003), and the picture is the window alone, without the compositor's border, title bar, shadow and rounding (D-004).
+**Rejected:** A list or thumbnails of all windows to choose from, which would need no positions and so work on labwc and COSMIC too: a second way to pick, different from all other platforms. Possible later (Q-40).
+**Consequences:**
+- Another compositor needs only a reader for its window list, if it offers ext-image-copy-capture and gives the windows' identifiers.
+- Videos of single windows still work only on Hyprland (Q-39).
+- Sway (wlroots 0.20) draws window pictures at scale 1, also on a monitor with a higher scale: they are less sharp there than the monitor's picture. Umbriel uses the monitor's scale.
+- Tested on 2026-12-23 with Sway 1.12 and Umbriel 1.1.0, both headless with software rendering, Umbriel in a virtual machine: windows side by side, covered and scrolled half out of view, scales 1, 1.5 and 2, the pick with the pointer up to the saved file. Not yet on a real Umbriel desktop.

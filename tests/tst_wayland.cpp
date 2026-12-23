@@ -1,11 +1,13 @@
-// Tests for capture on Wayland without GNOME (D-031, D-032): Hyprland's
-// window list, the app's own native coordinates, reading copied buffers,
+// Tests for capture on Wayland without GNOME (D-031, D-032, D-053): the
+// window lists of Hyprland, Umbriel and Sway, the app's own native coordinates, reading copied buffers,
 // and the portal's request paths. The capture itself needs a compositor
 // and is tried by hand (docs/07-development-setup.md).
 
 #include "capture/PickGeometry.h"
 #include "capture/portal/PortalBackend.h"
 #include "capture/wayland/HyprlandIpc.h"
+#include "capture/wayland/SwayIpc.h"
+#include "capture/wayland/UmbrielIpc.h"
 #include "capture/wayland/WaylandBackend.h"
 #include "capture/wayland/WaylandFreeze.h"
 
@@ -18,6 +20,7 @@
 
 #include <wayland-client-protocol.h>
 
+#include <chrono>
 #include <thread>
 
 namespace {
@@ -55,6 +58,46 @@ const QByteArray kClients = R"([
    "workspace": {"id": 2, "name": "2"}, "floating": false, "pinned": false, "fullscreen": 2, "monitor": 1,
    "class": "mpv", "title": "Full screen", "focusHistoryID": 6}
 ])";
+
+// Shaped like Umbriel's answer to {"cmd":"windows"}, reduced to the fields
+// the app reads. The most recently focused window comes first.
+const QByteArray kUmbrielWindows = R"({"ok": [
+  {"id": "u-tiled", "title": "Tiled, focused", "app_id": "firefox", "output": "DP-1", "visible": true,
+   "floating": false, "fullscreen": false, "pinned": false, "scratchpad": "", "x": 10, "y": 40, "w": 1200, "h": 1380},
+  {"id": "u-float", "title": "Floating", "app_id": "org.gnome.Nautilus", "output": "DP-1", "visible": true,
+   "floating": true, "fullscreen": false, "pinned": false, "scratchpad": "", "x": 400, "y": 300, "w": 800, "h": 600},
+  {"id": "u-full", "title": "Full screen", "app_id": "mpv", "output": "HDMI-A-1", "visible": true,
+   "floating": false, "fullscreen": true, "pinned": false, "scratchpad": "", "x": 2560, "y": 0, "w": 1920, "h": 1080},
+  {"id": "u-hidden", "title": "Other workspace", "app_id": "kitty", "output": "DP-1", "visible": false,
+   "floating": false, "fullscreen": false, "pinned": false, "scratchpad": "", "x": 0, "y": 0, "w": 500, "h": 500},
+  {"id": "u-pinned", "title": "Pinned", "app_id": "kitty", "output": "DP-1", "visible": true,
+   "floating": true, "fullscreen": false, "pinned": true, "scratchpad": "", "x": 0, "y": 0, "w": 300, "h": 200},
+  {"id": "u-scratch", "title": "Scratchpad", "app_id": "pavucontrol", "output": "DP-1", "visible": true,
+   "floating": true, "fullscreen": false, "pinned": false, "scratchpad": "default", "x": 50, "y": 50, "w": 900, "h": 700}
+]}
+)";
+
+// Shaped like `swaymsg -t get_tree`, reduced to the fields the app reads.
+const QByteArray kSwayTree = R"({"type": "root", "name": "root", "floating_nodes": [], "nodes": [
+  {"type": "output", "name": "DP-1", "floating_nodes": [], "nodes": [
+    {"type": "workspace", "name": "1",
+     "nodes": [
+       {"type": "con", "name": null, "floating_nodes": [], "nodes": [
+         {"type": "con", "name": "Tiled", "app_id": "firefox", "visible": true, "foreign_toplevel_identifier": "s-tiled",
+          "rect": {"x": 0, "y": 22, "width": 640, "height": 698},
+          "window_rect": {"x": 2, "y": 0, "width": 636, "height": 696}, "nodes": [], "floating_nodes": []}]},
+       {"type": "con", "name": "Hidden tab", "app_id": "kitty", "visible": false, "foreign_toplevel_identifier": "s-tab",
+        "rect": {"x": 640, "y": 22, "width": 640, "height": 698},
+        "window_rect": {"x": 2, "y": 0, "width": 636, "height": 696}, "nodes": [], "floating_nodes": []}],
+     "floating_nodes": [
+       {"type": "floating_con", "name": "Lower", "app_id": "kitty", "visible": true, "foreign_toplevel_identifier": "s-low",
+        "rect": {"x": 200, "y": 100, "width": 404, "height": 302},
+        "window_rect": {"x": 2, "y": 0, "width": 400, "height": 300}, "nodes": [], "floating_nodes": []},
+       {"type": "floating_con", "name": "Upper", "app_id": null, "window_properties": {"class": "XTerm"},
+        "visible": true, "foreign_toplevel_identifier": "s-up",
+        "rect": {"x": 350, "y": 200, "width": 400, "height": 300},
+        "window_rect": {"x": 0, "y": 0, "width": 400, "height": 300}, "nodes": [], "floating_nodes": []}]}]}
+]})";
 
 } // namespace
 
@@ -127,6 +170,109 @@ private slots:
         QVERIFY(HyprlandIpc::visibleWindows("not json", kMonitors).isEmpty());
         // Without monitors no window has a place.
         QVERIFY(HyprlandIpc::visibleWindows(kClients, "[]").isEmpty());
+    }
+
+    void umbrielVisibleWindowsTopmostFirst()
+    {
+        const QList<WindowList::Window> windows = UmbrielIpc::visibleWindows(kUmbrielWindows);
+        QStringList ids;
+        for (const WindowList::Window &window : windows)
+            ids << window.identifier;
+        QCOMPARE(ids, QStringList({QStringLiteral("u-scratch"), QStringLiteral("u-pinned"), QStringLiteral("u-float"),
+                                   QStringLiteral("u-full"), QStringLiteral("u-tiled")}));
+        const WindowList::Window &floating = windows[2];
+        QCOMPARE(floating.rect, QRect(400, 300, 800, 600));
+        QCOMPARE(floating.monitor, QStringLiteral("DP-1"));
+        QCOMPARE(floating.title, QStringLiteral("Floating"));
+        QCOMPARE(floating.appClass, QStringLiteral("org.gnome.Nautilus"));
+        QVERIFY(!floating.staysOnMonitor);
+        QVERIFY(windows[4].staysOnMonitor);
+
+        QVERIFY(UmbrielIpc::visibleWindows({}).isEmpty());
+        QVERIFY(UmbrielIpc::visibleWindows(R"({"err": "unknown command"})").isEmpty());
+    }
+
+    void swayVisibleWindowsTopmostFirst()
+    {
+        const QList<WindowList::Window> windows = SwayIpc::visibleWindows(kSwayTree);
+        QStringList ids;
+        for (const WindowList::Window &window : windows)
+            ids << window.identifier;
+        // Floating above tiled, the last floating one on top; no hidden tab.
+        QCOMPARE(ids, QStringList({QStringLiteral("s-up"), QStringLiteral("s-low"), QStringLiteral("s-tiled")}));
+        QCOMPARE(windows[0].appClass, QStringLiteral("XTerm"));
+        // Without Sway's border.
+        QCOMPARE(windows[1].rect, QRect(202, 100, 400, 300));
+        QCOMPARE(windows[2].rect, QRect(2, 22, 636, 696));
+        QCOMPARE(windows[2].monitor, QStringLiteral("DP-1"));
+
+        QVERIFY(SwayIpc::visibleWindows({}).isEmpty());
+        QVERIFY(SwayIpc::visibleWindows("not json").isEmpty());
+    }
+
+    void socketAnswersInPieces()
+    {
+        // Stand-ins for both sockets: they answer in two pieces and keep the
+        // connection open, as Umbriel and Sway do.
+        QTemporaryDir runtime;
+        QVERIFY(runtime.isValid());
+        const auto serve = [](const QString &path, const QByteArray &answer, QByteArray *received) {
+            QLocalServer listener;
+            if (!listener.listen(path) || !listener.waitForNewConnection(5000))
+                return;
+            QLocalSocket *client = listener.nextPendingConnection();
+            if (client->waitForReadyRead(5000))
+                *received = client->readAll();
+            client->write(answer.first(10));
+            client->waitForBytesWritten(5000);
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            client->write(answer.sliced(10));
+            client->waitForBytesWritten(5000);
+            client->waitForDisconnected(5000);
+        };
+
+        QByteArray line = kUmbrielWindows;
+        line.replace('\n', ' ');
+        line += '\n';
+        const QString umbriel = runtime.filePath(QStringLiteral("umbriel.sock"));
+        QByteArray umbrielReceived;
+        std::thread umbrielServer(serve, umbriel, line, &umbrielReceived);
+        QTRY_VERIFY(QFileInfo::exists(umbriel));
+        qputenv("UMBRIEL_SOCKET", umbriel.toUtf8());
+        const QByteArray umbrielAnswer = UmbrielIpc::request("windows");
+        umbrielServer.join();
+        qunsetenv("UMBRIEL_SOCKET");
+        QCOMPARE(umbrielReceived, QByteArray("{\"cmd\":\"windows\"}\n"));
+        QCOMPARE(umbrielAnswer, line);
+
+        // The i3 protocol: "i3-ipc", length, type, both in native byte order.
+        const auto header = [](uint32_t length, uint32_t type) {
+            QByteArray bytes("i3-ipc");
+            bytes.append(reinterpret_cast<const char *>(&length), 4);
+            bytes.append(reinterpret_cast<const char *>(&type), 4);
+            return bytes;
+        };
+        const QString sway = runtime.filePath(QStringLiteral("sway.sock"));
+        QByteArray swayReceived;
+        std::thread swayServer(serve, sway, header(uint32_t(kSwayTree.size()), 4) + kSwayTree, &swayReceived);
+        QTRY_VERIFY(QFileInfo::exists(sway));
+        qputenv("SWAYSOCK", sway.toUtf8());
+        const QByteArray swayAnswer = SwayIpc::request(SwayIpc::kGetTree);
+        swayServer.join();
+        qunsetenv("SWAYSOCK");
+        QCOMPARE(swayReceived, header(0, 4));
+        QCOMPARE(swayAnswer, kSwayTree);
+    }
+
+    void windowPictureScale()
+    {
+        // Drawn at the monitor's scale (Umbriel), also with fractions.
+        QCOMPARE(WaylandBackend::pictureScale(QSize(1200, 900), QSize(800, 600), 1.5), 1.5);
+        QCOMPARE(WaylandBackend::pictureScale(QSize(1066, 799), QSize(853, 639), 1.25), 1.25);
+        // Always drawn at scale 1 (Sway with wlroots 0.20), also with a shadow.
+        QCOMPARE(WaylandBackend::pictureScale(QSize(800, 600), QSize(800, 600), 2.0), 1.0);
+        QCOMPARE(WaylandBackend::pictureScale(QSize(852, 652), QSize(800, 600), 2.0), 1.0);
+        QCOMPARE(WaylandBackend::pictureScale(QSize(852, 652), QSize(800, 600), 1.0), 1.0);
     }
 
     void nativeLayoutWithMixedScales()
