@@ -25,7 +25,7 @@ jobs:
       suffix: ${{ steps.check.outputs.suffix }}
       prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The tag must match project(... VERSION) in CMakeLists.txt and the
       # Nix package, so the app reports the version it is released as.
       - id: check
@@ -73,16 +73,16 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
       # The same Qt and cache as the CI workflow.
       - name: Cache Qt
         id: qt-cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: C:\Qt\6.12.1\${{ matrix.qt-dir }}
           key: qt-6.12.1-${{ matrix.aqt-arch }}-v2 # v2: with qtmultimedia
@@ -95,7 +95,7 @@ jobs:
           python -m pip install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           python -m aqt install-qt ${{ matrix.aqt-host }} desktop 6.12.1 ${{ matrix.aqt-arch }} -m qtimageformats qtmultimedia -O C:\Qt
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.arch }}
 
@@ -133,7 +133,7 @@ jobs:
           & "$env:SystemRoot\System32\tar.exe" -a -cf $env:PACKAGE -C package Snapslash
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-${{ matrix.arch }}
           path: ${{ env.PACKAGE }}
@@ -160,7 +160,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
