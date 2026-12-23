@@ -219,7 +219,8 @@ if(LINUX)
     target_compile_definitions(nsl_snap_core PUBLIC NSL_HAVE_GNOME_BACKEND)
 
     # Wayland without GNOME (D-031, D-032): our own Wayland client code for
-    # wlr-screencopy and hyprland-toplevel-export, and the desktop portal.
+    # wlr-screencopy, hyprland-toplevel-export and ext-image-copy-capture
+    # (D-053), and the desktop portal.
     # wayland-scanner turns the protocol files into C code.
     enable_language(C)
     find_package(PkgConfig REQUIRED)
@@ -230,7 +231,10 @@ if(LINUX)
     foreach(protocol
             wlr-screencopy-unstable-v1
             wlr-foreign-toplevel-management-unstable-v1
-            hyprland-toplevel-export-v1)
+            hyprland-toplevel-export-v1
+            ext-foreign-toplevel-list-v1
+            ext-image-capture-source-v1
+            ext-image-copy-capture-v1)
         set(xml ${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml)
         add_custom_command(
             OUTPUT ${NSL_PROTOCOL_DIR}/${protocol}-client-protocol.h ${NSL_PROTOCOL_DIR}/${protocol}-protocol.c
@@ -250,12 +254,18 @@ if(LINUX)
         src/capture/wayland/HyprlandIpc.h
         src/capture/wayland/LayerShell.cpp
         src/capture/wayland/LayerShell.h
+        src/capture/wayland/SwayIpc.cpp
+        src/capture/wayland/SwayIpc.h
+        src/capture/wayland/UmbrielIpc.cpp
+        src/capture/wayland/UmbrielIpc.h
         src/capture/wayland/WaylandBackend.cpp
         src/capture/wayland/WaylandBackend.h
         src/capture/wayland/WaylandConnection.cpp
         src/capture/wayland/WaylandConnection.h
         src/capture/wayland/WaylandFreeze.cpp
         src/capture/wayland/WaylandFreeze.h
+        src/capture/wayland/WindowList.cpp
+        src/capture/wayland/WindowList.h
         src/recording/wayland/WaylandRecordingBackend.cpp
         src/recording/wayland/WaylandRecordingBackend.h
         src/recording/wayland/WaylandStream.cpp

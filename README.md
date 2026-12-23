@@ -43,11 +43,12 @@ Screenshots for instructions and documentation: capture **one window** with clea
 | **Windows 10 (1903+) and 11**, x64 and ARM64 | ✓ | ✓ | window, screen | installs itself |
 | **GNOME** on Wayland (46), with the Snapslash Shell extension | ✓ | ✓ | window, screen | shows the steps |
 | **Hyprland** | ✓ | ✓ | window, screen | shows the steps (Nix) |
-| **Sway** and other wlroots desktops | – | ✓ | screen | shows the steps |
+| **Umbriel** and **Sway** (1.12 or later) | ✓ | ✓ | screen | shows the steps |
+| Other wlroots desktops | – | ✓ | screen | shows the steps |
 | Other Wayland desktops (KDE, …), through the desktop portal | – | ✓ | planned | shows the steps |
 | macOS | planned | planned | planned | |
 
-Wayland does not let normal apps see other windows. On GNOME, a small Shell extension in this repository does the capture; on Hyprland the compositor's own protocols do. [docs/03-platform-capabilities.md](docs/03-platform-capabilities.md) has the details.
+Wayland does not let normal apps see other windows. On GNOME, a small Shell extension in this repository does the capture; on Hyprland, Umbriel and Sway the compositor's own protocols do. [docs/03-platform-capabilities.md](docs/03-platform-capabilities.md) has the details.
 
 ## Install
 

@@ -1,11 +1,9 @@
 #pragma once
 
+#include "capture/wayland/WindowList.h"
+
 #include <QByteArray>
 #include <QList>
-#include <QRect>
-#include <QString>
-
-#include <cstdint>
 
 // Hyprland's control socket (the one `hyprctl` uses, D-031). Wayland gives
 // normal apps no list of windows; Hyprland's socket does, with each
@@ -19,14 +17,7 @@ bool isRunning();
 // answer; empty if the socket is not there or does not answer in time.
 QByteArray request(const QByteArray &command);
 
-struct Window
-{
-    uint32_t handle = 0;  // for hyprland-toplevel-export: lower 32 bits of the address
-    QRect rect;           // logical pixels, desktop coordinates, without Hyprland's border
-    QString monitor;      // the monitor's name, e.g. "DP-1"
-    QString title;
-    QString appClass;     // e.g. "org.gnome.Nautilus"
-};
+using Window = WindowList::Window;
 
 // The windows the user can see right now, topmost first: those on each
 // monitor's active workspace (and its open special workspace), mapped and

@@ -6,15 +6,15 @@ What each platform lets an application do, and the way we use. "Extension" means
 
 macOS (ScreenCaptureKit, macOS 14.4+) supports everything in the Windows column except scrolling capture, after the user has granted the "Screen Recording" permission (D-002). Window, region and screen capture are built (D-047): ScreenCaptureKit freezes every monitor and every window alone, the app's own overlay picks above the menu bar.
 
-| Capability | Windows | GNOME / Wayland | Hyprland (D-031) | Other wlroots (Sway, ...) | Other Wayland (KDE, ...) |
+| Capability | Windows | GNOME / Wayland | Hyprland (D-031) | Other wlroots (Umbriel, Sway, ...) | Other Wayland (KDE, ...) |
 |---|---|---|---|---|---|
 | Full screen, one monitor | Windows API | Extension or Screenshot portal | wlr-screencopy | wlr-screencopy | Screenshot portal (D-032) |
 | Free area | Freeze full screen, select in overlay | Same, via extension or portal image | Same, app's own overlay | Same, app's own overlay | Same, from the portal picture |
-| Single window, clean edges | DWM extended frame bounds + Windows.Graphics.Capture (D-022) | **Extension** (offscreen render of the window actor) | **hyprland-toplevel-export** + window list from the control socket | not possible (no window list for apps) | not possible (KWin ScreenShot2 only for KDE's own tools) |
+| Single window, clean edges | DWM extended frame bounds + Windows.Graphics.Capture (D-022) | **Extension** (offscreen render of the window actor) | **hyprland-toplevel-export** + window list from the control socket | Umbriel, Sway 1.12: **ext-image-copy-capture** + window list from the control socket (D-053); others not possible (no window positions for apps) | not possible (KWin ScreenShot2 only for KDE's own tools) |
 | Single window, fallback | — | ScreenCast portal, window source (extra dialog every time) | — | ScreenCast portal (dialog every time, not used) | Same |
-| Window under mouse (hover highlight) | yes | **Extension only** | yes, from the window list | no | no |
+| Window under mouse (hover highlight) | yes | **Extension only** | yes, from the window list | Umbriel, Sway: yes | no |
 | Transparent rounded corners | Windows 11: yes (DWM) | yes, the client draws them with alpha | client-drawn corners yes; Hyprland's own rounding is expected not to be in the buffer (Q-21, Q-24) | client-drawn only | — |
-| Hidden or overlapped window | yes (capture API) | yes, offscreen render ignores overlaps | yes, the export renders the window alone | — | — |
+| Hidden or overlapped window | yes (capture API) | yes, offscreen render ignores overlaps | yes, the export renders the window alone | Umbriel, Sway: yes | — |
 | Menus / tooltips of a window | yes | not in the PoC (they are separate surfaces) | no (separate surfaces) | — | — |
 | Scrolling capture | possible (input injection) | practically impossible (no input injection) | practically impossible | practically impossible | practically impossible |
 | Mouse cursor in the image | yes | yes (extension can composite it) | yes (protocol option, not used) | yes | portal option |
@@ -35,9 +35,10 @@ macOS (ScreenCaptureKit, macOS 14.4+) supports everything in the Windows column 
 
 ## Known limits on Hyprland and other wlroots desktops
 
-- Wayland itself forbids nothing; each compositor decides what it offers apps. Hyprland offers more than GNOME (window contents and a window list), Sway only monitor pictures.
+- Wayland itself forbids nothing; each compositor decides what it offers apps. Hyprland offers more than GNOME (window contents and a window list), and so do Umbriel and Sway 1.12 (D-053); others only monitor pictures.
+- Sway draws window pictures at scale 1, also on monitors with a higher scale (wlroots 0.20); Umbriel at the monitor's scale.
 - Hyprland's permission system (`ecosystem:enforce_permissions`, off by default) asks before the first capture or needs a `permission = <binary>, screencopy, allow` rule; on NixOS the binary path is in the Nix store.
-- No stacking order in Hyprland's window list; the app approximates it (D-031).
+- No stacking order in Hyprland's and Umbriel's window lists; the app approximates it (D-031, D-053).
 - Without LayerShellQt the overlay is a full-screen window; compositors may animate it.
 - Global keys: apps get none; captures are bound to keys in hyprland.conf through the command line (D-034). The countdown is cancelled by clicking it, not with Escape; so the click cannot be switched off there (D-040), but the countdown can be moved to a corner.
 

@@ -12,9 +12,9 @@ Capturing is the only part that differs fundamentally between platforms. Wayland
 
 | Concern | Windows | macOS | GNOME (Wayland) | Hyprland and other wlroots (D-031) | Fallback (any Wayland desktop, D-032) |
 |---|---|---|---|---|---|
-| Window capture | Windows API (DWM/Graphics Capture) | ScreenCaptureKit | Snapslash Shell extension (D-Bus) | hyprland-toplevel-export (Hyprland only) | not available |
+| Window capture | Windows API (DWM/Graphics Capture) | ScreenCaptureKit | Snapslash Shell extension (D-Bus) | hyprland-toplevel-export (Hyprland), ext-image-copy-capture (Umbriel, Sway; D-053) | not available |
 | Full screen / area | Windows API | ScreenCaptureKit | Shell extension, or Screenshot portal | wlr-screencopy | Screenshot portal |
-| Window list / geometry | Windows API | ScreenCaptureKit (`SCShareableContent`) | Shell extension | Hyprland's control socket (`hyprctl`) | not available |
+| Window list / geometry | Windows API | ScreenCaptureKit (`SCShareableContent`) | Shell extension | the compositor's control socket (Hyprland, Umbriel, Sway) | not available |
 | Overlay | the app's own | the app's own | the extension's | the app's own, as a layer surface | the app's own |
 
 On Linux the backend is chosen at start (`createCaptureBackend`): GNOME keeps the extension; otherwise `WaylandBackend` if the compositor offers wlr-screencopy, else `PortalBackend`.
@@ -65,7 +65,7 @@ Each backend delivers a **capture result**: a PNG/RGBA image with alpha, plus me
 
 ### Wayland backend (Hyprland, Sway & co.) and portal backend
 
-- `src/capture/wayland/` (D-031). `WaylandConnection` uses Qt's Wayland connection with an event queue of its own, so the app can bind the compositor's protocols and wait for their answers without Qt's event loop. `WaylandFreeze` copies every monitor (wlr-screencopy) and every visible window (hyprland-toplevel-export) into shared memory at the same moment. `HyprlandIpc` reads the window list from Hyprland's control socket. `WaylandBackend` ties them together with the shared `CaptureOverlay`, like the Windows backend; `LayerShell` makes the overlay and the countdown layer surfaces when the app is built with LayerShellQt.
+- `src/capture/wayland/` (D-031). `WaylandConnection` uses Qt's Wayland connection with an event queue of its own, so the app can bind the compositor's protocols and wait for their answers without Qt's event loop. `WaylandFreeze` copies every monitor (wlr-screencopy) and every visible window (hyprland-toplevel-export or ext-image-copy-capture, D-053) into shared memory at the same moment. `WindowList` asks the compositor's control socket which windows are visible, and where: `HyprlandIpc`, `UmbrielIpc` or `SwayIpc`. `WaylandBackend` ties them together with the shared `CaptureOverlay`, like the Windows backend; `LayerShell` makes the overlay and the countdown layer surfaces when the app is built with LayerShellQt.
 - The protocol files are in `protocols/`; CMake runs `wayland-scanner` on them.
 - `src/capture/portal/PortalBackend` (D-032): the Screenshot portal's picture as the freeze, region and screen in the same overlay.
 - Wayland has only logical coordinates; `PickGeometry::nativeLayout` builds physical "native" ones for the overlay.

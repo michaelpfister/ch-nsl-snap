@@ -78,7 +78,7 @@ A minimal Qt program built with this setup reported:
 
 ### Trying the Wayland backend in a headless Sway
 
-Sway runs without a screen and offers wlr-screencopy and layer-shell, so capture can be tried in any Linux session or container (2026-10-27). Hyprland's window capture needs a real Hyprland.
+Sway runs without a screen and offers wlr-screencopy and layer-shell, so capture can be tried in any Linux session or container (2026-10-27). Window capture (D-053) needs Sway 1.12, newer than Ubuntu 24.04's; nixpkgs has it. Hyprland's window capture needs a real Hyprland. Umbriel needs a graphics card, or `/dev/udmabuf` with `WLR_RENDERER_FORCE_SOFTWARE=1` (`umbriel -c config.toml`).
 
 ```bash
 sudo apt install sway grim wtype
@@ -92,7 +92,7 @@ grim screen.png                          # what the compositor shows
 
 - `swaymsg output HEADLESS-2 scale 2` gives mixed scales.
 - wtype's first key after connecting is sometimes lost; the leading `Shift_L` absorbs it.
-- Headless Sway has no pointer; wlrctl's virtual pointer did not reach the app. Use the keyboard (D-023).
+- Headless Sway has no pointer; wlrctl's virtual pointer did not reach the app, because it is gone when wlrctl ends. A small client that keeps a `zwlr_virtual_pointer_v1` open while the app runs works (2026-12-23). Otherwise use the keyboard (D-023).
 - Videos (F-50): `snapslash --record-screen`, then Enter in the overlay (all monitors) or a click; the same command again stops it. Qt's FFmpeg finds no H.264 encoder in a headless Sway (no graphics card), so the app refuses there; the controller with MPEG-4 can be driven from a small test program (`RecordingController::setVideoCodec`). `NSL_TEST_H264=1 ctest -R tst_recording` tries the machine's H.264 encoder.
 - The portal backend (D-032) needs `xdg-desktop-portal`, `xdg-desktop-portal-wlr`, `pipewire` and an Access portal such as `xdg-desktop-portal-gtk`, plus `~/.config/xdg-desktop-portal/sway-portals.conf` with `[preferred]`, `default=wlr;gtk`.
 

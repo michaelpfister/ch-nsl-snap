@@ -70,8 +70,8 @@ QString PortalBackend::unavailableReason() const
 
 void PortalBackend::captureWindow()
 {
-    emit failed(tr("Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME "
-                   "und Hyprland. Bereich und Bildschirm funktionieren."));
+    emit failed(tr("Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME, "
+                   "Hyprland, Umbriel und Sway (ab 1.12). Bereich und Bildschirm funktionieren."));
 }
 
 void PortalBackend::captureRegion()

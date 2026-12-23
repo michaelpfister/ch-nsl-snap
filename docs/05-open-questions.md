@@ -10,7 +10,6 @@
 | Q-19 | Replaced text on a photo or gradient: fill with the main colour (now) or blur the area under the new text? | fill; blur as an option later | F-29 |
 | Q-17 | Bundle the Inter font (SIL Open Font License) with the app, so Windows and macOS look like the design? | yes, before the first Windows/macOS build | packaging |
 | Q-20 | A capture started while the activities overview is open shows the overview in the frozen picture, but window mode highlights the windows at their real places. Close the overview before freezing? | rare: the app hides itself first and the overview is usually closed; not handled yet | F-02 on GNOME |
-| Q-22 | Use ext-image-copy-capture (compositor-neutral, also windows) instead of wlr-screencopy and hyprland-toplevel-export once the compositors in use offer it? | later; would give window capture on more desktops | D-031 |
 | Q-23 | Rotated monitors (Wayland output transform) on Hyprland and Sway: is the frozen picture already upright? | not handled; untested | D-031 |
 | Q-24 | Hyprland rounds window corners only when composing (decoration:rounding); round the capture like on Windows 11 (D-022)? | no: square, as the window buffer is | D-031 |
 | Q-25 | Sign releases (minisign signature checked by the app, Windows code signing against SmartScreen)? | not yet: SHA-256 from the same release (D-037) | trust in updates |
@@ -22,6 +21,8 @@
 | Q-36 | Sign and notarise the macOS app with an Apple Developer ID (about 99 USD per year)? Needed for the screen recording permission to survive updates (D-002) and to open a download without the detour through the privacy settings | not yet: ad-hoc signature until the capture backend works (D-046) | macOS releases |
 | Q-37 | Image size (F-13) with a different aspect ratio: also offer stretching to the size, besides filling and cutting at the anchor? | no: stretching distorts text and UI; ask again if a project needs it | D-050 |
 | Q-38 | Qt 6.12 is the last version for Windows 10. Drop Windows 10 with the next Qt version, or stay on 6.12 without further open-source fixes? | drop it; decide when the next Qt version is out | Windows, D-052 |
+| Q-39 | Videos of single windows through ext-image-copy-capture, so they work on Umbriel and Sway too? | not yet: `WaylandStream` only knows hyprland-toplevel-export | F-50, D-053 |
+| Q-40 | Window capture on compositors that offer ext-image-copy-capture but no window positions (labwc, COSMIC): pick from thumbnails instead of on the frozen screen? | no, until someone needs it | D-053 |
 | Q-35 | Linux on ARM64 (AppImage for aarch64)? | later, when someone needs it; Qt 6.12 offers linux_gcc_arm64 | D-041 |
 
 ## Resolved
@@ -37,6 +38,8 @@
 | Q-02 | Language of the user interface? | German (Switzerland), no "ß", and English since 2026-11-04; chosen in the settings, by default the system's language | D-038 |
 | Q-03 | Name of the product? | "Snapslash", with the logo of two frame corners and a slash (2026-11-03, issue #16) | D-036, D-007 |
 | Q-15 | Windows 11 opens the Snipping Tool on Print. Ask users to switch that off, or use a low-level keyboard hook? | `RegisterHotKey`, no hook; a note once at start and in the settings, with a button to the Windows setting (2026-10-27) | D-035 |
+| Q-41 | Does window capture work on a real Umbriel desktop (graphics card, several monitors)? | Yes: the reporter of issue #50 confirmed sharp and complete pictures, overlapping windows and both monitors (2026-12-23) | D-053 |
+| Q-22 | Use ext-image-copy-capture (compositor-neutral, also windows) instead of wlr-screencopy and hyprland-toplevel-export? | Yes for windows on Umbriel and Sway (2026-12-23); monitors and Hyprland keep their protocols | D-053 |
 | Q-21 | Do window capture and the layer-shell overlay work on a real Hyprland? | Yes: a user on NixOS with Hyprland reported "everything works now, even screen capture", saving included (2026-10-27, issue #11) | D-031 |
 | Q-18 | How does the user change the order of numbered frames? | Drag entries in the object list (2026-10-25) | 04-features.md F-24 |
 | Q-01 | Technology of the app? | Qt 6 LTS (6.12 since D-052) with C++20 and Widgets; macOS added as third platform | D-013, D-002 |

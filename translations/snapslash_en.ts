@@ -1000,8 +1000,8 @@ Ctrl+S saves straight into the folder from the settings</translation>
         <translation>This desktop offers no way to capture the screen: neither wlr-screencopy nor the screenshot portal (xdg-desktop-portal) is there.</translation>
     </message>
     <message>
-        <source>Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME und Hyprland. Bereich und Bildschirm funktionieren.</source>
-        <translation>Single windows cannot be captured on this desktop; that works only on GNOME and Hyprland. Region and screen work.</translation>
+        <source>Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME, Hyprland, Umbriel und Sway (ab 1.12). Bereich und Bildschirm funktionieren.</source>
+        <translation>Single windows cannot be captured on this desktop; that works only on GNOME, Hyprland, Umbriel and Sway (1.12 or later). Region and screen work.</translation>
     </message>
     <message>
         <source>Das Screenshot-Portal hat die Aufnahme abgelehnt: %1</source>
@@ -2272,8 +2272,8 @@ Afterwards turn Snapslash off and on again in System Settings under “Privacy &
         <translation>This Wayland desktop does not allow screen capture (wlr-screencopy is missing).</translation>
     </message>
     <message>
-        <source>Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME und Hyprland. Bereich und Bildschirm funktionieren.</source>
-        <translation>Single windows cannot be captured on this desktop; that works only on GNOME and Hyprland. Region and screen work.</translation>
+        <source>Fenster lassen sich auf diesem Desktop nicht einzeln aufnehmen; das geht nur unter GNOME, Hyprland, Umbriel und Sway (ab 1.12). Bereich und Bildschirm funktionieren.</source>
+        <translation>Single windows cannot be captured on this desktop; that works only on GNOME, Hyprland, Umbriel and Sway (1.12 or later). Region and screen work.</translation>
     </message>
     <message>
         <source>Der Bildschirm konnte nicht aufgenommen werden. Unter Hyprland mit «ecosystem:enforce_permissions» braucht Snapslash die Berechtigung «screencopy».</source>
