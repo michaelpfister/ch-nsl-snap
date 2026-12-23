@@ -11,10 +11,10 @@ Verified on 2026-10-25 on Zorin OS 18.1.
 The distribution's Qt (6.4) is too old and is not used. The prebuilt Qt below needs a compiler, build tools and a few system headers:
 
 ```bash
-sudo apt install build-essential cmake ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev
+sudo apt install build-essential cmake ninja-build libgl-dev libegl-dev libopengl-dev libxkbcommon-dev libvulkan-dev libxcb-cursor0 libwayland-dev libpipewire-0.3-dev libva2 libva-drm2
 ```
 
-`libwayland-dev` (with `wayland-scanner`) is for the Wayland backend (D-031). `libpipewire-0.3-dev` is for videos on GNOME (D-039); without it the app builds, but records no videos there. KDE's LayerShellQt is optional: with it, the capture overlay on Hyprland and Sway is a layer surface above all windows, without it a full-screen window. Ubuntu 24.04 only has it for Qt 5, so the Qt 6.12 build here runs without; the Nix package has it.
+`libwayland-dev` (with `wayland-scanner`) is for the Wayland backend (D-031). `libpipewire-0.3-dev` is for videos on GNOME (D-039); without it the app builds, but records no videos there. `libva2` and `libva-drm2` are needed by Qt Multimedia since Qt 6.12, for linking and at start; desktops usually have them. KDE's LayerShellQt is optional: with it, the capture overlay on Hyprland and Sway is a layer surface above all windows, without it a full-screen window. Ubuntu 24.04 only has it for Qt 5, so the Qt 6.12 build here runs without; the Nix package has it.
 
 Without the OpenGL headers CMake reports "Could NOT find OpenGL" and then fails to find `Qt6Gui` and `Qt6Widgets`. `libxcb-cursor0` is needed by Qt's X11 platform plugin (Xwayland fallback).
 
@@ -114,7 +114,7 @@ The new texts appear in the file as `type="unfinished"`: translate them in Qt Li
 
 ### Building the AppImage
 
-The Linux package (D-041) is built by one script; CI runs it on Ubuntu 22.04 for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin` and `librsvg2-bin`, and CMake 3.30 or later (for KDE's ECM; Ubuntu 24.04 has 3.28, `pip install cmake` in a venv gives a newer one):
+The Linux package (D-041) is built by one script; CI runs it on Ubuntu 22.04 for every pull request (`.github/workflows/appimage.yml`, the AppImage is the run's artifact `appimage-x86_64`) and for every release. On a development machine, with the packages of step 1, `libglib2.0-bin`, `librsvg2-bin` and `patchelf`, and CMake 3.30 or later (for KDE's ECM; Ubuntu 24.04 has 3.28, `pip install cmake` in a venv gives a newer one):
 
 ```bash
 QT_DIR=$HOME/Qt/6.12.1/gcc_64 scripts/build-appimage.sh

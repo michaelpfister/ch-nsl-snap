@@ -714,6 +714,7 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 - **Qt 6.12.1** on all platforms, for development, CI and packages; CMake asks for 6.12 or later, so no older Qt is used by accident.
 - **macOS 14.4** is the new minimum (Qt 6.12's own), instead of 14.0. Windows 10 (1903 and later) and glibc 2.35 for the AppImage stay.
 - The AppImage builds LayerShellQt 6.8.4 with ECM 6.33 (needs CMake 3.30); LayerShellQt uses Qt's private API and has to fit the Qt version. Qt's Wayland platform plugins are one file now, `libqwayland.so`.
+- Since 6.12 Qt Multimedia itself links libva, where 6.8 left it to its FFmpeg, which loads it only when needed. In the AppImage the script points Qt Multimedia at Qt's own stand-in for libva, so the app still starts without libva and uses the system's, never a packed one (D-041).
 - Open-source patch releases of a Qt version end when the next one is out, for LTS versions too. The project therefore moves to the next open-source Qt release when it appears, about every six months.
 **Rejected:** Staying on 6.8.3 (no more fixes). A commercial licence for the 6.8 patches. Another UI toolkit or Rust with a web view (Tauri): a rewrite of most of the app, with a web engine to keep up to date instead of Qt; the reasons of D-013 still hold.
 **Consequences:** Qt 6.12 is the last version that runs on Windows 10. The next Qt upgrade has to decide whether Windows 10 is dropped (Q-38). H.264 on Linux still needs the graphics card (Q-28).

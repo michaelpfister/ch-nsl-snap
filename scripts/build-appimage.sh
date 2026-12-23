@@ -6,8 +6,9 @@
 #
 # Usage: scripts/build-appimage.sh [output.AppImage]
 #
-# Needs, besides the build tools: CMake 3.30 (for KDE's ECM), glib-compile-schemas (libglib2.0-bin) and
-# rsvg-convert (librsvg2-bin).
+# Needs, besides the build tools: CMake 3.30 (for KDE's ECM),
+# glib-compile-schemas (libglib2.0-bin), rsvg-convert (librsvg2-bin) and
+# patchelf.
 #
 # Environment:
 #   QT_DIR          Qt 6.12.1 for gcc_64 (default: ~/Qt/6.12.1/gcc_64)
@@ -137,7 +138,8 @@ icon=$appdir/usr/share/icons/hicolor/scalable/apps/ch.netslash.Snapslash.svg
 #    differs between distributions (/usr/lib64 on Fedora). Every desktop
 #    with GNOME 46 has it; the app records no GNOME videos without it.
 #  - libva (VA-API, the H.264 hardware encoder): Qt's FFmpeg loads it from
-#    the system at run time, with the graphics driver that matches it.
+#    the system at run time, with the graphics driver that matches it (see
+#    below for Qt Multimedia).
 #  - glibc, libGL, libX11, libwayland-client, fontconfig and the like:
 #    linuxdeploy never copies them (its exclude list), the system has them.
 export QMAKE=$QT_DIR/bin/qmake
@@ -169,6 +171,28 @@ if ls "$appdir/usr/lib" | grep -q '^libpipewire'; then
     echo "libpipewire ended up in the AppImage" >&2
     exit 1
 fi
+
+# Since Qt 6.12 Qt Multimedia itself links libva, so the app would not start
+# at all on a system without it. Qt ships stand-ins for its FFmpeg that have
+# the same functions and load the system's libva only when one is called:
+# point Qt Multimedia at them too. linuxdeploy's Qt plugin has copied libva,
+# whatever the exclude list says; it goes again.
+rm -f "$appdir"/usr/lib/libva.so* "$appdir"/usr/lib/libva-*.so*
+patchelf --replace-needed libva.so.2 libQt6FFmpegStub-va.so.2 \
+    --replace-needed libva-drm.so.2 libQt6FFmpegStub-va-drm.so.2 \
+    "$appdir/usr/lib/libQt6Multimedia.so.6"
+for library in "$appdir"/usr/lib/*.so* "$appdir"/usr/plugins/*/*.so; do
+    if readelf -d "$library" | grep NEEDED | grep -qE '\[libva[-.]'; then
+        echo "$library needs the system's libva" >&2
+        exit 1
+    fi
+done
+for stub in va va-drm; do
+    if [ ! -f "$appdir/usr/lib/libQt6FFmpegStub-$stub.so.2" ]; then
+        echo "libQt6FFmpegStub-$stub is missing in the AppImage" >&2
+        exit 1
+    fi
+done
 
 # --- The AppImage ---------------------------------------------------------
 
