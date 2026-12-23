@@ -202,7 +202,7 @@ With aqtinstall, as on Linux (PowerShell):
 
 ```powershell
 py -m venv C:\Qt\aqt-venv
-C:\Qt\aqt-venv\Scripts\pip install aqtinstall
+C:\Qt\aqt-venv\Scripts\pip install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
 # ARM64:
 C:\Qt\aqt-venv\Scripts\aqt install-qt windows_arm64 desktop 6.12.1 win64_msvc2022_arm64 -m qtimageformats qtmultimedia -O C:\Qt
 # x64:

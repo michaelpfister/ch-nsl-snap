@@ -25,6 +25,12 @@ set(NSL_QT_COMPONENTS Widgets Svg Network Multimedia)
 if(LINUX)
     list(APPEND NSL_QT_COMPONENTS DBus)
 endif()
+if(WIN32)
+    # Qt's private headers, a component of their own since Qt 6.10. Qt warns
+    # that they fit only the exact Qt version; the app is built for one.
+    list(APPEND NSL_QT_COMPONENTS GuiPrivate)
+    set(QT_NO_PRIVATE_MODULE_WARNING ON)
+endif()
 find_package(Qt6 6.12 REQUIRED COMPONENTS ${NSL_QT_COMPONENTS} Test LinguistTools)
 qt_standard_project_setup()
 

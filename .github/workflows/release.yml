@@ -90,7 +90,9 @@ jobs:
       - name: Install Qt
         if: steps.qt-cache.outputs.cache-hit != 'true'
         run: |
-          python -m pip install aqtinstall
+          # Not 3.3.0, the newest release: it does not find Qt 6.11 and later
+          # for Windows x64. This commit does; back to a release once there is one.
+          python -m pip install "git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           python -m aqt install-qt ${{ matrix.aqt-host }} desktop 6.12.1 ${{ matrix.aqt-arch }} -m qtimageformats qtmultimedia -O C:\Qt
 
       - uses: ilammy/msvc-dev-cmd@v1
