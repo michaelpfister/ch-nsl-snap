@@ -735,4 +735,4 @@ Each entry: context, decision, rationale, consequences. Entries marked **(assump
 - Another compositor needs only a reader for its window list, if it offers ext-image-copy-capture and gives the windows' identifiers.
 - Videos of single windows still work only on Hyprland (Q-39).
 - Sway (wlroots 0.20) draws window pictures at scale 1, also on a monitor with a higher scale: they are less sharp there than the monitor's picture. Umbriel uses the monitor's scale.
-- Tested on 2026-12-23 with Sway 1.12 and Umbriel 1.1.0, both headless with software rendering, Umbriel in a virtual machine: windows side by side, covered and scrolled half out of view, scales 1, 1.5 and 2, the pick with the pointer up to the saved file. Not yet on a real Umbriel desktop.
+- Tested on 2026-12-23 with Sway 1.12 and Umbriel 1.1.0, both headless with software rendering, Umbriel in a virtual machine: windows side by side, covered and scrolled half out of view, scales 1, 1.5 and 2, the pick with the pointer up to the saved file. The reporter of issue #50 confirmed it the same day on a real Umbriel desktop with two monitors.

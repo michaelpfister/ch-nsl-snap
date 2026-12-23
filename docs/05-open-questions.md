@@ -23,7 +23,6 @@
 | Q-38 | Qt 6.12 is the last version for Windows 10. Drop Windows 10 with the next Qt version, or stay on 6.12 without further open-source fixes? | drop it; decide when the next Qt version is out | Windows, D-052 |
 | Q-39 | Videos of single windows through ext-image-copy-capture, so they work on Umbriel and Sway too? | not yet: `WaylandStream` only knows hyprland-toplevel-export | F-50, D-053 |
 | Q-40 | Window capture on compositors that offer ext-image-copy-capture but no window positions (labwc, COSMIC): pick from thumbnails instead of on the frozen screen? | no, until someone needs it | D-053 |
-| Q-41 | Does window capture work on a real Umbriel desktop (graphics card, several monitors)? | expected; tested headless only. The reporter of issue #50 will try a build | D-053 |
 | Q-35 | Linux on ARM64 (AppImage for aarch64)? | later, when someone needs it; Qt 6.12 offers linux_gcc_arm64 | D-041 |
 
 ## Resolved
@@ -39,6 +38,7 @@
 | Q-02 | Language of the user interface? | German (Switzerland), no "ß", and English since 2026-11-04; chosen in the settings, by default the system's language | D-038 |
 | Q-03 | Name of the product? | "Snapslash", with the logo of two frame corners and a slash (2026-11-03, issue #16) | D-036, D-007 |
 | Q-15 | Windows 11 opens the Snipping Tool on Print. Ask users to switch that off, or use a low-level keyboard hook? | `RegisterHotKey`, no hook; a note once at start and in the settings, with a button to the Windows setting (2026-10-27) | D-035 |
+| Q-41 | Does window capture work on a real Umbriel desktop (graphics card, several monitors)? | Yes: the reporter of issue #50 confirmed sharp and complete pictures, overlapping windows and both monitors (2026-12-23) | D-053 |
 | Q-22 | Use ext-image-copy-capture (compositor-neutral, also windows) instead of wlr-screencopy and hyprland-toplevel-export? | Yes for windows on Umbriel and Sway (2026-12-23); monitors and Hyprland keep their protocols | D-053 |
 | Q-21 | Do window capture and the layer-shell overlay work on a real Hyprland? | Yes: a user on NixOS with Hyprland reported "everything works now, even screen capture", saving included (2026-10-27, issue #11) | D-031 |
 | Q-18 | How does the user change the order of numbered frames? | Drag entries in the object list (2026-10-25) | 04-features.md F-24 |
